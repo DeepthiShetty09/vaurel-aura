@@ -1,0 +1,258 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* RGB Channels for Tailwind Opacity Modifiers */
+  --bg-ivory-rgb: 250 248 245;
+  --bg-surface-rgb: 255 255 255;
+  --bg-blush-sand-rgb: 243 236 228;
+  --bg-bottle-backdrop-rgb: 246 242 236;
+  --bg-obsidian-rgb: 11 11 11;
+  --bg-obsidian-elevated-rgb: 26 26 30;
+  --accent-gold-rgb: 201 168 106;
+  --accent-gold-hover-rgb: 181 144 82;
+  --accent-gold-soft-rgb: 230 211 179;
+  --star-rating-gold-rgb: 212 168 83;
+  --cta-dark-rgb: 20 20 22;
+  --cta-dark-hover-rgb: 42 42 46;
+  --text-primary-rgb: 24 24 27;
+  --text-secondary-rgb: 90 87 83;
+  --text-muted-rgb: 140 135 128;
+  --text-on-dark-rgb: 249 247 244;
+  --text-on-dark-muted-rgb: 181 176 168;
+  --border-light-rgb: 232 226 217;
+  --border-card-rgb: 239 236 230;
+  --border-dark-rgb: 44 42 39;
+
+  /* Primary Brand & Surface Colors (ref/DESIGN.md) */
+  --bg-ivory: #FAF8F5;
+  --bg-surface: #FFFFFF;
+  --bg-blush-sand: #F3ECE4;
+  --bg-bottle-backdrop: #F6F2EC;
+  --bg-obsidian: #0B0B0B;
+  --bg-obsidian-elevated: #1A1A1E;
+
+  /* Accent & Interactive Colors */
+  --accent-gold: #C9A86A;
+  --accent-gold-hover: #B59052;
+  --accent-gold-soft: #E6D3B3;
+  --star-rating-gold: #D4A853;
+  --cta-dark: #141416;
+  --cta-dark-hover: #2A2A2E;
+
+  /* Typography & Border Colors */
+  --text-primary: #18181B;
+  --text-secondary: #5A5753;
+  --text-muted: #8C8780;
+  --text-on-dark: #F9F7F4;
+  --text-on-dark-muted: #B5B0A8;
+  --border-light: #E8E2D9;
+  --border-card: #EFECE6;
+  --border-dark: #2C2A27;
+
+  /* Timing */
+  --ease-luxury: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html.dark {
+  --bg-ivory-rgb: 11 11 11;
+  --bg-surface-rgb: 20 20 24;
+  --bg-blush-sand-rgb: 28 26 24;
+  --bg-bottle-backdrop-rgb: 26 24 21;
+  --cta-dark-rgb: 20 20 22;
+  --cta-dark-hover-rgb: 42 42 46;
+  --text-primary-rgb: 248 245 240;
+  --text-secondary-rgb: 208 202 192;
+  --text-muted-rgb: 152 146 136;
+  --border-light-rgb: 46 43 39;
+  --border-card-rgb: 44 41 37;
+
+  --bg-ivory: #0B0B0B;
+  --bg-surface: #141418;
+  --bg-blush-sand: #1C1A18;
+  --bg-bottle-backdrop: #1A1815;
+  --cta-dark: #141416;
+  --cta-dark-hover: #2A2A2E;
+  --text-primary: #F8F5F0;
+  --text-secondary: #D0CAC0;
+  --text-muted: #989288;
+  --border-light: #2E2B27;
+  --border-card: #2C2925;
+}
+
+html.dark .storefront-shell .bg-white,
+html.dark .storefront-shell .bg-white\/95,
+html.dark .storefront-shell .bg-white\/90 {
+  background-color: #141418 !important;
+}
+
+html.dark .storefront-shell .product-card-stage,
+html.dark .storefront-shell .product-card-stage .product-image-frame {
+  background-color: #FFFFFF !important;
+}
+
+html.dark .storefront-shell .btn-obsidian,
+html.dark .storefront-shell .bg-obsidian-cta {
+  color: #FFFFFF !important;
+  border: 1px solid rgba(201, 168, 106, 0.45);
+}
+
+html.dark .storefront-shell input,
+html.dark .storefront-shell select,
+html.dark .storefront-shell textarea {
+  color: #F8F5F0;
+}
+
+html.dark .storefront-shell select option {
+  background-color: #141418;
+  color: #F8F5F0;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--bg-ivory);
+    color: var(--text-primary);
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-serif {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--accent-gold);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .container-luxury {
+    @apply mx-auto w-full max-w-container px-4 md:px-6 lg:px-12;
+  }
+
+  .luxury-transition {
+    transition: all 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .eyebrow-luxury {
+    @apply font-sans text-[11px] font-semibold uppercase tracking-[0.16em];
+  }
+
+  .btn-gold {
+    @apply inline-flex h-11 items-center justify-center rounded-btn bg-gold px-7 font-sans text-[12px] font-semibold uppercase tracking-[0.1em] text-obsidian transition-colors duration-200 hover:bg-gold-hover;
+  }
+
+  .btn-obsidian {
+    @apply inline-flex h-11 items-center justify-center rounded-btn bg-obsidian-cta px-7 font-sans text-[12px] font-semibold uppercase tracking-[0.1em] text-white transition-colors duration-200 hover:bg-obsidian-cta-hover;
+  }
+
+  .btn-outline-dark {
+    @apply inline-flex h-11 items-center justify-center rounded-btn border border-ink-primary bg-transparent px-7 font-sans text-[12px] font-semibold uppercase tracking-[0.1em] text-ink-primary transition-colors duration-200 hover:bg-ink-primary hover:text-white;
+  }
+
+  .btn-outline-gold {
+    @apply inline-flex h-11 items-center justify-center rounded-btn border border-gold-soft bg-transparent px-7 font-sans text-[12px] font-semibold uppercase tracking-[0.1em] text-ink-on-dark transition-colors duration-200 hover:bg-gold hover:border-gold hover:text-obsidian;
+  }
+
+  .product-image-frame {
+    @apply flex w-full items-center justify-center overflow-hidden;
+    background: #FFFFFF;
+  }
+
+  .product-image-frame.dark {
+    background: #0B0B0B;
+  }
+
+  .product-image {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: 4 / 5;
+    object-fit: contain;
+    background: transparent;
+    transition: height 0.3s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+  }
+
+  /* Generous full-stage sizing across desktop cards (no postage-stamp thumbnail shrinkage) */
+  @media (min-width: 769px) {
+    .product-card-stage .product-image.mini-10ml,
+    .product-card-stage .product-image.vial-2ml {
+      height: 88%;
+      width: auto;
+      max-width: 100%;
+    }
+
+    .product-card-stage .product-image.rollon-6ml,
+    .product-card-stage .product-image.balm-10g {
+      height: 90%;
+      width: auto;
+      max-width: 100%;
+    }
+
+    .product-card-stage .product-image.rollon-10ml,
+    .product-card-stage .product-image.balm-15g,
+    .product-card-stage .product-image.size-30ml {
+      height: 93%;
+      width: auto;
+      max-width: 100%;
+    }
+
+    .product-card-stage .product-image.size-50ml,
+    .product-card-stage .product-image.rollon-12ml,
+    .product-card-stage .product-image.balm-20g,
+    .product-card-stage .product-image.discovery-set {
+      height: 96%;
+      width: auto;
+      max-width: 100%;
+    }
+
+    .product-card-stage .product-image.size-100ml,
+    .product-card-stage .product-image.mist-200ml {
+      height: 100%;
+      width: auto;
+      max-width: 100%;
+    }
+  }
+}
+
+@media (max-width: 768px) {
+  .product-image {
+    height: auto !important;
+  }
+}
+
+@media print {
+  body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+  }
+  header,
+  footer,
+  nav {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
