@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import {
   COMMERCE_RULES,
+  getAppOrigin,
   INDIAN_STATES,
 } from '../../config/constants';
 import { useAuth } from '../../context/AuthContext';
@@ -19,6 +20,27 @@ import { useStoreSettings } from '../../context/StoreSettingsContext';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 import { calculateGstBreakdown, formatINR } from '../../utils/formatters';
 import ProductImage from '../../components/common/ProductImage';
+
+function loadRazorpayScript() {
+  return new Promise((resolve) => {
+    if (window.Razorpay) {
+      resolve(true);
+      return;
+    }
+    const existing = document.getElementById('razorpay-checkout-js');
+    if (existing) {
+      existing.addEventListener('load', () => resolve(true));
+      existing.addEventListener('error', () => resolve(false));
+      return;
+    }
+    const script = document.createElement('script');
+    script.id = 'razorpay-checkout-js';
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
 
 export default function CheckoutPage() {
   const { user, profile } = useAuth();
@@ -55,6 +77,17 @@ export default function CheckoutPage() {
   const [confirmedOrder, setConfirmedOrder] = useState(null);
   const [placing, setPlacing] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  useEffect(() => {
+    if (!confirmedOrder || confirmedOrder.payment_status !== 'paid') return;
+    const timer = setTimeout(() => {
+      navigate(
+        `/track-order?order=${encodeURIComponent(confirmedOrder.order_number)}&paid=1`,
+        { replace: true, state: { paymentCompleted: true } }
+      );
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [confirmedOrder, navigate]);
 
   useEffect(() => {
     if (user && isSupabaseConfigured) {
@@ -213,65 +246,123 @@ export default function CheckoutPage() {
         return;
       }
 
-      // Unified online checkout flow (UPI / Cards / NetBanking via Razorpay Test Mode — ₹0 real bank debit)
-      const { data: rzpOrder, error: fnErr } = await supabase.functions
-        .invoke('create-razorpay-order', { body: { order_id: data.order_id } })
-        .catch(() => ({ data: null, error: null }));
-
-      const razorpayOrderRef =
-        !fnErr && rzpOrder?.razorpay_order_id
-          ? rzpOrder.razorpay_order_id
-          : `VA-${data.order_number}`;
-
-      let verifiedOk = false;
-      const { data: verifyRes, error: verifyErr } =
-        await supabase.functions
-          .invoke('verify-razorpay-payment', {
-            body: {
-              mode: 'in_app_test_upi',
-              order_id: data.order_id,
-              razorpay_order_id: razorpayOrderRef,
-              upi_provider: 'razorpay',
-            },
-          })
-          .catch(() => ({ data: null, error: { message: 'Edge function unreachable' } }));
-
-      if (!verifyErr && verifyRes?.verified) {
-        verifiedOk = true;
-      } else {
-        const { data: rpcRes, error: rpcErr } = await supabase.rpc(
-          'confirm_upi_qr_order',
-          {
-            p_order_id: data.order_id,
-            p_upi_provider: 'razorpay',
-            p_upi_vpa: null,
-          }
-        );
-
-        if (!rpcErr && rpcRes?.verified) {
-          verifiedOk = true;
-        } else {
-          throw new Error(
-            rpcErr?.message ||
-              verifyRes?.error ||
-              verifyErr?.message ||
-              'Unable to complete payment verification. Please try Cash on Delivery or check Supabase setup.'
-          );
-        }
-      }
-
-      if (verifiedOk) {
-        clearCart();
-        setConfirmedOrder({
-          id: data.order_id,
-          order_number: data.order_number,
-          total_amount_inr: data.total_amount_inr ?? grandTotal,
-          payment_method: 'UPI / Cards / NetBanking (Razorpay)',
-          payment_status: 'paid',
-          status: 'confirmed',
+      // Real Razorpay Test Mode Checkout Modal (UPI / Card / NetBanking)
+      const scriptLoaded = await loadRazorpayScript();
+      if (!scriptLoaded || !window.Razorpay) {
+        await supabase.rpc('cancel_pending_razorpay_order', {
+          p_order_id: data.order_id,
         });
+        throw new Error(
+          'Unable to load Razorpay Checkout script. Please check your connection or use Cash on Delivery.'
+        );
       }
-      setPlacing(false);
+
+      const { data: rzpOrder, error: fnErr } = await supabase.functions.invoke(
+        'create-razorpay-order',
+        { body: { order_id: data.order_id } }
+      );
+
+      if (fnErr || !rzpOrder?.razorpay_order_id) {
+        await supabase.rpc('cancel_pending_razorpay_order', {
+          p_order_id: data.order_id,
+        });
+        throw new Error(
+          fnErr?.message ||
+            rzpOrder?.error ||
+            'Razorpay order creation failed. Ensure Edge Functions & Secrets are deployed in Supabase.'
+        );
+      }
+
+      const rzpKey =
+        import.meta.env.VITE_RAZORPAY_KEY_ID || rzpOrder.key_id || '';
+      if (!rzpKey) {
+        await supabase.rpc('cancel_pending_razorpay_order', {
+          p_order_id: data.order_id,
+        });
+        throw new Error('Missing VITE_RAZORPAY_KEY_ID configuration.');
+      }
+
+      const options = {
+        key: rzpKey,
+        amount: rzpOrder.amount,
+        currency: rzpOrder.currency || 'INR',
+        name: 'VAUREL AURA',
+        description: 'WEAR YOUR AURA',
+        image: `${getAppOrigin()}/logo.png`,
+        order_id: rzpOrder.razorpay_order_id,
+        prefill: {
+          name: activeAddress?.full_name || profile?.full_name || '',
+          email: user.email || '',
+          contact: activeAddress?.phone || profile?.phone || '',
+        },
+        notes: {
+          order_id: data.order_id,
+          order_number: data.order_number,
+        },
+        theme: { color: '#C9A86A' },
+        handler: async (response) => {
+          try {
+            const { data: verifyRes, error: verifyErr } =
+              await supabase.functions.invoke('verify-razorpay-payment', {
+                body: {
+                  order_id: data.order_id,
+                  razorpay_order_id: response.razorpay_order_id,
+                  razorpay_payment_id: response.razorpay_payment_id,
+                  razorpay_signature: response.razorpay_signature,
+                },
+              });
+
+            if (verifyErr || !verifyRes?.verified) {
+              await supabase
+                .rpc('cancel_pending_razorpay_order', { p_order_id: data.order_id })
+                .catch(() => {});
+              throw new Error(
+                verifyErr?.message ||
+                  verifyRes?.error ||
+                  'Payment signature verification failed.'
+              );
+            }
+
+            clearCart();
+            setConfirmedOrder({
+              id: data.order_id,
+              order_number: data.order_number,
+              total_amount_inr: data.total_amount_inr ?? grandTotal,
+              payment_method: 'UPI / Cards / NetBanking (Razorpay)',
+              payment_status: 'paid',
+              status: 'confirmed',
+            });
+            setPlacing(false);
+          } catch (verErr) {
+            setErrorMsg(verErr.message || 'Payment verification failed.');
+            setPlacing(false);
+          }
+        },
+        modal: {
+          ondismiss: async () => {
+            await supabase
+              .rpc('cancel_pending_razorpay_order', { p_order_id: data.order_id })
+              .catch(() => {});
+            setErrorMsg(
+              'Razorpay checkout cancelled. Your bag items have been preserved.'
+            );
+            setPlacing(false);
+          },
+        },
+      };
+
+      const rzpInstance = new window.Razorpay(options);
+      rzpInstance.on('payment.failed', async (failResp) => {
+        await supabase
+          .rpc('cancel_pending_razorpay_order', { p_order_id: data.order_id })
+          .catch(() => {});
+        setErrorMsg(
+          failResp?.error?.description ||
+            'Razorpay payment failed. Please try again or choose Cash on Delivery.'
+        );
+        setPlacing(false);
+      });
+      rzpInstance.open();
     } catch (err) {
       if (createdOrderId && paymentMethod === 'razorpay') {
         await supabase
@@ -295,12 +386,15 @@ export default function CheckoutPage() {
               </p>
               <h1 className="mt-1 font-serif text-3xl font-medium sm:text-4xl">
                 {confirmedOrder.payment_status === 'paid'
-                  ? 'Payment Completed — Order Placed'
+                  ? 'Paid Successfully — Order Placed'
                   : 'Order Confirmed'}
               </h1>
               <p className="mt-2 text-sm text-ink-secondary">
                 Order <strong>{confirmedOrder.order_number}</strong> is queued at our
                 Udupi atelier for preparation and dispatch.
+                {confirmedOrder.payment_status === 'paid'
+                  ? ' Redirecting to live Order Tracking...'
+                  : ''}
               </p>
             </div>
 
@@ -765,8 +859,12 @@ export default function CheckoutPage() {
               >
                 <ShieldCheck className="h-4 w-4" />
                 {placing
-                  ? 'Confirming Order...'
-                  : `Place Order (${formatINR(grandTotal)})`}
+                  ? paymentMethod === 'razorpay'
+                    ? 'Opening Razorpay...'
+                    : 'Confirming Order...'
+                  : paymentMethod === 'razorpay'
+                    ? `Proceed to Pay (${formatINR(grandTotal)})`
+                    : `Place Order (${formatINR(grandTotal)})`}
               </button>
 
               <p className="flex items-center justify-center gap-1.5 text-[11px] text-ink-muted">

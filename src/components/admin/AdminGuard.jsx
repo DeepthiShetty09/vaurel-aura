@@ -72,10 +72,10 @@ export default function AdminGuard() {
           </h1>
           <p className="text-sm text-ink-on-dark-muted">
             {!isAccountActive
-              ? `Your staff account (${user.email}) is currently inactive or suspended.`
+              ? 'Your staff account is currently inactive or suspended.'
               : isStaff
-              ? `Your account (${user.email}) is an operational/support staff role without executive Admin Console access. Please use the dedicated Staff Portal.`
-              : `Your account (${user.email}) does not hold an authorized VAUREL AURA admin role.`}
+              ? 'Your account holds an operational/support staff role without executive Admin Console access. Please use the dedicated Staff Portal.'
+              : 'Your account does not hold an authorized VAUREL AURA admin role.'}
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-2">
             {isAccountActive && isStaff ? (

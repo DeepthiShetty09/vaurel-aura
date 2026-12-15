@@ -6,24 +6,18 @@ import {
   EyeOff,
   Lock,
   Mail,
-  ShieldCheck,
   Sparkles,
-  User,
 } from 'lucide-react';
-import { BRAND, getAppOrigin, STAFF_ROLES } from '../../config/constants';
+import { BRAND, STAFF_ROLES } from '../../config/constants';
 import { useAuth } from '../../context/AuthContext';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase';
-
-const AUTHORIZED_EXECUTIVE_ADMIN_EMAIL = 'deepthishetty.mca.2025@pim.ac.in';
 
 export default function AdminLoginPage() {
   const { user, isAdmin, isStaff, loading, signInWithPassword, sendPasswordResetEmail } =
     useAuth();
-  const [mode, setMode] = useState('login'); // 'login' | 'register' | 'forgot'
-  const [fullName, setFullName] = useState('');
+  const [mode, setMode] = useState('login'); // 'login' | 'forgot'
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -43,7 +37,6 @@ export default function AdminLoginPage() {
   function switchMode(nextMode) {
     setMode(nextMode);
     setPassword('');
-    setConfirmPassword('');
     setErrorMsg('');
     setSuccessMsg('');
   }
@@ -61,7 +54,6 @@ export default function AdminLoginPage() {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const appOrigin = getAppOrigin();
 
     if (mode === 'forgot') {
       if (!normalizedEmail) {
@@ -78,53 +70,6 @@ export default function AdminLoginPage() {
       setSuccessMsg(
         'Password recovery link dispatched. Check your inbox to reset your password.'
       );
-      return;
-    }
-
-    if (mode === 'register') {
-      if (normalizedEmail !== AUTHORIZED_EXECUTIVE_ADMIN_EMAIL) {
-        setErrorMsg(
-          `Restricted Portal: Elevated Admin registration is strictly permitted only for ${AUTHORIZED_EXECUTIVE_ADMIN_EMAIL}.`
-        );
-        return;
-      }
-      if (password.length < 6) {
-        setErrorMsg('Password must contain at least 6 characters.');
-        return;
-      }
-      if (password !== confirmPassword) {
-        setErrorMsg('Passwords do not match.');
-        return;
-      }
-
-      setSubmitting(true);
-      const { data, error } = await supabase.auth.signUp({
-        email: normalizedEmail,
-        password,
-        options: {
-          emailRedirectTo: `${appOrigin}/admin/login`,
-          data: {
-            full_name: fullName.trim() || 'VAUREL AURA Executive Admin',
-            portal_request: 'executive_admin',
-          },
-        },
-      });
-      setSubmitting(false);
-
-      if (error) {
-        setErrorMsg(error.message);
-        return;
-      }
-
-      if (data?.session) {
-        navigate('/admin', { replace: true });
-      } else {
-        setSuccessMsg(
-          'Executive Admin registration initiated! Confirm the verification email sent to your inbox, then sign in.'
-        );
-        setPassword('');
-        setConfirmPassword('');
-      }
       return;
     }
 
@@ -155,9 +100,7 @@ export default function AdminLoginPage() {
     }
 
     await supabase.auth.signOut();
-    setErrorMsg(
-      'This account does not hold Admin or Staff portal permissions.'
-    );
+    setErrorMsg('This account does not hold Admin or Staff portal permissions.');
   }
 
   return (
@@ -175,44 +118,15 @@ export default function AdminLoginPage() {
           <h1 className="mt-2 font-serif text-3xl font-medium text-ink-on-dark">
             {BRAND.name}{' '}
             <span className="italic text-gold-brand">
-              {mode === 'register'
-                ? 'Admin Setup'
-                : mode === 'forgot'
-                  ? 'Recovery'
-                  : 'Admin'}
+              {mode === 'forgot' ? 'Recovery' : 'Admin'}
             </span>
           </h1>
           <p className="mt-1 text-xs text-ink-on-dark-muted">
-            {mode === 'register'
-              ? `Restricted executive onboarding (${AUTHORIZED_EXECUTIVE_ADMIN_EMAIL})`
-              : mode === 'forgot'
-                ? 'Request a Supabase password recovery email'
-                : 'Sign in with authorized Admin or Staff credentials'}
+            {mode === 'forgot'
+              ? 'Request a Supabase password recovery link'
+              : 'Sign in with authorized Admin or Staff credentials'}
           </p>
         </div>
-
-        {mode !== 'forgot' ? (
-          <div className="mb-5 flex rounded-btn border border-border-dark bg-obsidian p-1 text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => switchMode('login')}
-              className={`flex-1 rounded-btn py-2 transition-colors ${
-                mode === 'login' ? 'bg-gold text-obsidian' : 'text-ink-on-dark-muted'
-              }`}
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => switchMode('register')}
-              className={`flex-1 rounded-btn py-2 transition-colors ${
-                mode === 'register' ? 'bg-gold text-obsidian' : 'text-ink-on-dark-muted'
-              }`}
-            >
-              Admin Register
-            </button>
-          </div>
-        ) : null}
 
         {!isSupabaseConfigured ? (
           <div className="mb-5 flex items-start gap-2.5 rounded-card border border-gold/40 bg-gold/10 p-3.5 text-xs text-gold-soft">
@@ -237,36 +151,6 @@ export default function AdminLoginPage() {
         ) : null}
 
         <form onSubmit={handleSubmit} autoComplete="off" className="space-y-4">
-          {mode === 'register' ? (
-            <>
-              <div className="flex items-start gap-2 rounded-btn border border-gold/30 bg-gold/10 px-3 py-2.5 text-[11px] text-gold-soft">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
-                <span>
-                  Admin portal registration is locked to{' '}
-                  <strong>{AUTHORIZED_EXECUTIVE_ADMIN_EMAIL}</strong>.
-                </span>
-              </div>
-              <div>
-                <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-on-dark-muted">
-                  Full Name
-                </label>
-                <div className="relative">
-                  <User className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-on-dark-muted" />
-                  <input
-                    type="text"
-                    required
-                    name="va_admin_name"
-                    autoComplete="off"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Enter your name"
-                    className="h-11 w-full rounded-btn border border-border-dark bg-obsidian pl-10 pr-3 text-sm text-ink-on-dark placeholder:text-ink-muted focus:border-gold focus:outline-none"
-                  />
-                </div>
-              </div>
-            </>
-          ) : null}
-
           <div>
             <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-on-dark-muted">
               Email Address
@@ -292,15 +176,13 @@ export default function AdminLoginPage() {
                 <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-on-dark-muted">
                   Password
                 </label>
-                {mode === 'login' ? (
-                  <button
-                    type="button"
-                    onClick={() => switchMode('forgot')}
-                    className="text-[11px] font-semibold text-gold hover:underline"
-                  >
-                    Forgot Password?
-                  </button>
-                ) : null}
+                <button
+                  type="button"
+                  onClick={() => switchMode('forgot')}
+                  className="text-[11px] font-semibold text-gold hover:underline"
+                >
+                  Forgot Password?
+                </button>
               </div>
               <div className="relative">
                 <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-on-dark-muted" />
@@ -327,28 +209,6 @@ export default function AdminLoginPage() {
             </div>
           ) : null}
 
-          {mode === 'register' ? (
-            <div>
-              <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-on-dark-muted">
-                Confirm Password
-              </label>
-              <div className="relative">
-                <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-on-dark-muted" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  minLength={6}
-                  name="va_admin_confirm_password"
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Enter your confirm password"
-                  className="h-11 w-full rounded-btn border border-border-dark bg-obsidian pl-10 pr-3 text-sm text-ink-on-dark placeholder:text-ink-muted focus:border-gold focus:outline-none"
-                />
-              </div>
-            </div>
-          ) : null}
-
           <button
             type="submit"
             disabled={submitting}
@@ -356,11 +216,9 @@ export default function AdminLoginPage() {
           >
             {submitting
               ? 'Please Wait...'
-              : mode === 'register'
-                ? 'Register Executive Admin'
-                : mode === 'forgot'
-                  ? 'Send Reset Link'
-                  : 'Access Dashboard'}
+              : mode === 'forgot'
+                ? 'Send Reset Link'
+                : 'Access Dashboard'}
           </button>
 
           {mode === 'forgot' ? (

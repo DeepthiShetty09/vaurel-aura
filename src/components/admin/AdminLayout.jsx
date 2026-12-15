@@ -145,7 +145,7 @@ export default function AdminLayout() {
       <div className="border-t border-border-dark p-4 space-y-3">
         <div className="rounded-card border border-border-dark bg-obsidian-elevated px-3.5 py-2.5">
           <p className="truncate text-xs font-medium text-ink-on-dark">
-            {profile?.full_name || profile?.email || 'Admin User'}
+            {profile?.full_name || 'VAUREL AURA Executive'}
           </p>
           <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-gold-brand">
             {String(role).replace('_', ' ')}
