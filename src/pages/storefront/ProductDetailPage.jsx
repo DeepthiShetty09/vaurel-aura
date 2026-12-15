@@ -13,6 +13,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import { getAppOrigin } from '../../config/constants';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
@@ -143,7 +144,7 @@ export default function ProductDetailPage() {
   }
 
   function handleShare() {
-    const url = `${import.meta.env.VITE_APP_URL || window.location.origin}/product/${product.slug}`;
+    const url = `${getAppOrigin()}/product/${product.slug}`;
     if (navigator.clipboard) {
       navigator.clipboard.writeText(url);
       setCopiedShare(true);

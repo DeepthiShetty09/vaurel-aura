@@ -12,7 +12,7 @@ import {
   Mail,
   User,
 } from 'lucide-react';
-import { BRAND } from '../../config/constants';
+import { BRAND, getAppOrigin } from '../../config/constants';
 import { useAuth } from '../../context/AuthContext';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 import ProductImage from '../../components/common/ProductImage';
@@ -65,7 +65,7 @@ export default function CustomerAuthPage({ defaultMode = 'login' }) {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const appOrigin = import.meta.env.VITE_APP_URL || window.location.origin;
+    const appOrigin = getAppOrigin();
 
     if (mode === 'forgot') {
       if (!normalizedEmail) {

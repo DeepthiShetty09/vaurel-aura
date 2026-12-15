@@ -1,3 +1,10 @@
+export function getAppOrigin() {
+  const raw = String(import.meta.env.VITE_APP_URL || '').trim();
+  const cleaned = raw.replace(/^['"]+|['"]+$/g, '').replace(/\/+$/, '');
+  if (cleaned) return cleaned;
+  return typeof window !== 'undefined' ? window.location.origin : '';
+}
+
 export const BRAND = {
   name: 'VAUREL AURA',
   tagline: 'WEAR YOUR AURA',
@@ -7,7 +14,7 @@ export const BRAND = {
   gstin: '29ABCVA1234F1Z5',
   hsnCode: '3303',
   gstRatePercent: 18,
-  appUrl: import.meta.env.VITE_APP_URL || '',
+  appUrl: getAppOrigin(),
 };
 
 export const COMMERCE_RULES = {

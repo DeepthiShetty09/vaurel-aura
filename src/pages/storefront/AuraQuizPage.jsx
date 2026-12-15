@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, RotateCcw, Share2, Sparkles } from 'lucide-react';
+import { getAppOrigin } from '../../config/constants';
 import { useAuth } from '../../context/AuthContext';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 import { fetchStorefrontCatalog } from '../../services/storefrontService';
@@ -108,7 +109,7 @@ export default function AuraQuizPage() {
   }
 
   function shareResult() {
-    const shareOrigin = import.meta.env.VITE_APP_URL || window.location.origin;
+    const shareOrigin = getAppOrigin();
     const text = `My VAUREL AURA Scent Profile is "${recommendedFamily}" — Discover yours at ${shareOrigin}/aura-quiz`;
     if (navigator.clipboard) {
       navigator.clipboard.writeText(text);

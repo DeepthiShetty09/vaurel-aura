@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Globe, Receipt, Save, ShieldCheck, Truck } from 'lucide-react';
+import { Check, Copy, ExternalLink, Globe, Receipt, Save, ShieldCheck, Truck } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
-import { INDIAN_STATES } from '../../config/constants';
+import { getAppOrigin, INDIAN_STATES } from '../../config/constants';
 import { calculateGstBreakdown, formatINR } from '../../utils/formatters';
 import { logActivity } from '../../services/adminService';
 import { AdminAlert, AdminPageHeader } from '../../components/admin/AdminUI';
@@ -15,6 +15,16 @@ export default function AdminSettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [alert, setAlert] = useState({ type: '', message: '' });
+  const [copiedUrl, setCopiedUrl] = useState(false);
+
+  const liveAppUrl = getAppOrigin();
+
+  function copyLiveUrl(value) {
+    if (!navigator.clipboard || !value) return;
+    navigator.clipboard.writeText(value);
+    setCopiedUrl(true);
+    setTimeout(() => setCopiedUrl(false), 2000);
+  }
 
   useEffect(() => {
     fetchSettings();
@@ -223,6 +233,53 @@ export default function AdminSettingsPage() {
                   onChange={(e) => setForm({ ...form, logo_url: e.target.value })}
                   className="h-10 w-full rounded-btn border border-border-light bg-ivory px-3 text-sm"
                 />
+              </div>
+
+              <div className="md:col-span-2 rounded-card border border-gold/30 bg-ivory p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold-hover">
+                      Live App Origin (VITE_APP_URL)
+                    </p>
+                    <p className="mt-0.5 font-mono text-xs text-ink-primary">
+                      {liveAppUrl || 'Using active browser origin'}
+                    </p>
+                    <p className="mt-1 text-[11px] text-ink-muted">
+                      Supabase Reset Redirect:{' '}
+                      <span className="font-mono">{liveAppUrl}/reset-password</span>
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => copyLiveUrl(liveAppUrl)}
+                      className="btn-outline-dark !h-9 !px-3.5 !text-xs gap-1.5"
+                    >
+                      {copiedUrl ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-semantic-success" />
+                          Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" />
+                          Copy URL
+                        </>
+                      )}
+                    </button>
+                    {liveAppUrl ? (
+                      <a
+                        href={liveAppUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn-gold !h-9 !px-3.5 !text-xs gap-1.5"
+                      >
+                        Open
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    ) : null}
+                  </div>
+                </div>
               </div>
             </div>
           ) : null}

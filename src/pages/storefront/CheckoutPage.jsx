@@ -10,7 +10,11 @@ import {
   Smartphone,
   Truck,
 } from 'lucide-react';
-import { INDIAN_STATES } from '../../config/constants';
+import {
+  COMMERCE_RULES,
+  getAppOrigin,
+  INDIAN_STATES,
+} from '../../config/constants';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { useStoreSettings } from '../../context/StoreSettingsContext';
@@ -275,7 +279,7 @@ export default function CheckoutPage() {
         currency: rzpOrder.currency || 'INR',
         name: 'VAUREL AURA',
         description: `Order ${data.order_number} · Luxury Fragrances`,
-        image: `${import.meta.env.VITE_APP_URL || window.location.origin}/logo.png`,
+        image: `${getAppOrigin()}/logo.png`,
         order_id: rzpOrder.razorpay_order_id,
         prefill: {
           name: activeAddress?.full_name || profile?.full_name || '',

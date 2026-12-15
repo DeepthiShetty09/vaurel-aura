@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import {
+  getAppOrigin,
   ROLE_DEFAULT_PERMISSIONS,
   ROLE_PRIORITY,
   STAFF_ROLES,
@@ -222,7 +223,7 @@ export function AuthProvider({ children }) {
       return { ...res, access };
     },
     sendPasswordResetEmail: async (email) => {
-      const appOrigin = import.meta.env.VITE_APP_URL || window.location.origin;
+      const appOrigin = getAppOrigin();
       return supabase.auth.resetPasswordForEmail(
         String(email || '').trim().toLowerCase(),
         { redirectTo: `${appOrigin}/reset-password` }
