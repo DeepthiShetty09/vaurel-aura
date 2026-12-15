@@ -12,8 +12,8 @@
 
 ## 2. Vercel Deployment
 - **Live Production URL:** `https://vaurel-aura.vercel.app`
-- **Framework Preset:** `Vite` | **Build Command:** `npm run build` | **Output Directory:** `dist`
-- **SPA Routing:** Configured in `vercel.json` (`/(.*) -> /index.html`).
+- **Root Directory (Vercel Project Settings -> General):** Leave empty / `.` (never point to a subfolder).
+- **Framework & Build (`vercel.json`):** Explicitly sets `"framework": "vite"`, `"buildCommand": "npm run build"`, `"outputDirectory": "dist"`, and `"rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]` so Vercel cannot treat the repo as a static-only fast build returning `404: NOT_FOUND`.
 - **Environment Variables in Vercel Project Settings** (no trailing slashes, no quotes):
   - `VITE_SUPABASE_URL` = your Supabase Project URL
   - `VITE_SUPABASE_PUBLISHABLE_KEY` (or `VITE_SUPABASE_ANON_KEY`) = your Supabase Publishable/Anon Key
