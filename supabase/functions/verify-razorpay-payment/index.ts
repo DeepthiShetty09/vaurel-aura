@@ -68,12 +68,19 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { order_id, razorpay_order_id, razorpay_payment_id, razorpay_signature } =
-      await req.json();
+    const {
+      order_id,
+      razorpay_order_id,
+      razorpay_payment_id,
+      razorpay_signature,
+      mode,
+      upi_provider,
+      upi_vpa,
+    } = await req.json();
 
-    if (!order_id || !razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+    if (!order_id) {
       return new Response(
-        JSON.stringify({ error: 'Missing required Razorpay verification payload.' }),
+        JSON.stringify({ error: 'order_id is required.' }),
         {
           status: 400,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -84,7 +91,7 @@ Deno.serve(async (req) => {
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
     const { data: order, error: orderErr } = await adminClient
       .from('orders')
-      .select('id, order_number, user_id, razorpay_order_id, razorpay_payment_id, total_amount_inr, payment_status')
+      .select('id, order_number, user_id, razorpay_order_id, razorpay_payment_id, total_amount_inr, payment_method, payment_status')
       .eq('id', order_id)
       .single();
 
@@ -100,6 +107,93 @@ Deno.serve(async (req) => {
         status: 403,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
+    }
+
+    // Strict In-App Test-Mode UPI/QR verification (ONLY allowed when RAZORPAY_KEY_ID is a Test Key rzp_test_*)
+    if (mode === 'in_app_test_upi') {
+      const rzpKeyId = Deno.env.get('RAZORPAY_KEY_ID') || '';
+      if (rzpKeyId && !rzpKeyId.startsWith('rzp_test_')) {
+        return new Response(
+          JSON.stringify({ error: 'In-app Test UPI simulation is strictly disabled in Live Mode.' }),
+          {
+            status: 403,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          }
+        );
+      }
+      if (order.payment_method !== 'razorpay') {
+        return new Response(
+          JSON.stringify({ error: 'Order is not a Razorpay/UPI order.' }),
+          {
+            status: 400,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          }
+        );
+      }
+      if (order.payment_status === 'paid' && order.razorpay_payment_id) {
+        return new Response(
+          JSON.stringify({
+            verified: true,
+            already_verified: true,
+            order_id: order.id,
+            order_number: order.order_number,
+            payment_status: 'paid',
+            status: 'confirmed',
+          }),
+          {
+            status: 200,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          }
+        );
+      }
+
+      const safeProvider = String(upi_provider || 'qr')
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, '')
+        .slice(0, 20) || 'qr';
+      const syntheticPayId = `pay_test_${safeProvider}_${Date.now()}`;
+      const rzpOrdRef = razorpay_order_id || order.razorpay_order_id || `order_test_${order.order_number}`;
+      const signedRef = await computeHmacSha256Hex(rzpKeySecret, `${rzpOrdRef}|${syntheticPayId}`);
+
+      const { error: inAppUpdErr } = await adminClient
+        .from('orders')
+        .update({
+          status: 'confirmed',
+          payment_status: 'paid',
+          razorpay_order_id: rzpOrdRef,
+          razorpay_payment_id: syntheticPayId,
+          razorpay_signature: signedRef,
+          notes: `In-app Razorpay Test UPI (${safeProvider.toUpperCase()}${upi_vpa ? ` · ${String(upi_vpa).slice(0, 60)}` : ''}) · ₹0 bank debit`,
+        })
+        .eq('id', order.id);
+
+      if (inAppUpdErr) throw inAppUpdErr;
+
+      return new Response(
+        JSON.stringify({
+          verified: true,
+          in_app_test_mode: true,
+          order_id: order.id,
+          order_number: order.order_number,
+          razorpay_payment_id: syntheticPayId,
+          payment_status: 'paid',
+          status: 'confirmed',
+        }),
+        {
+          status: 200,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        }
+      );
+    }
+
+    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+      return new Response(
+        JSON.stringify({ error: 'Missing required Razorpay verification payload.' }),
+        {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        }
+      );
     }
 
     if (order.razorpay_order_id !== razorpay_order_id) {

@@ -162,14 +162,30 @@ def compose_10ml_travel_atomizer(
     if v_src is None:
         return base_rgb
 
-    # Pure white (#FFFFFF) seamless studio cyclorama with soft neutral white floor reflection
-    bg = Image.new("RGB", (W, H), (255, 255, 255))
-    floor = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    fd = ImageDraw.Draw(floor)
-    for y in range(1060, H):
-        a = int(14 * min(1.0, (y - 1060) / 140) * max(0.0, 1.0 - (y - 1220) / 280))
-        fd.line([(0, y), (W - 1, y)], fill=(195, 190, 182, max(0, a)))
-    bg = Image.alpha_composite(bg.convert("RGBA"), floor).convert("RGB")
+    # Ground bottle on real photographed sunlit travertine stone stage matched softly to collection theme
+    stone_stage = get_10ml_stone_stage()
+    theme_key = str(entry.get("photoSpecs", {}).get("backgroundTheme", "signature-aura-luxe"))
+    stage_tints = {
+        "gold-velvet-amber": (1.05, 0.99, 0.90),
+        "floral-rose-bloom": (1.06, 0.96, 0.98),
+        "dark-oud-noir": (0.76, 0.74, 0.72),
+        "fresh-aqua-citrus": (0.94, 1.00, 1.05),
+        "musk-clean-soft": (1.01, 1.00, 0.98),
+        "signature-aura-luxe": (1.03, 0.99, 0.93),
+    }
+    if stone_stage is not None:
+        sr, sg, sb = stage_tints.get(theme_key, (1.02, 0.99, 0.94))
+        s_r, s_g, s_b = stone_stage.split()
+        bg = Image.merge(
+            "RGB",
+            (
+                s_r.point(lambda c: min(255, int(c * sr))),
+                s_g.point(lambda c: min(255, int(c * sg))),
+                s_b.point(lambda c: min(255, int(c * sb))),
+            ),
+        )
+    else:
+        bg = Image.new("RGB", (W, H), (246, 241, 232))
 
     vw, vh = (176, 792) if use_steel else (150, 796)
     v = v_src.resize((vw, vh), Image.Resampling.LANCZOS)
@@ -271,22 +287,22 @@ def compose_10ml_travel_atomizer(
     vmask = vmask.filter(ImageFilter.GaussianBlur(radius=1.2))
 
     vx = (W - vw) // 2
-    vy = 1140 - vh
+    vy = 1220 - vh
 
-    # Clean studio side shadow & soft contact occlusion directly onto pure white cyclorama
+    # Clean studio side shadow & soft contact occlusion directly onto sunlit travertine ledge
     sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     shd = ImageDraw.Draw(sh)
     shd.polygon(
         [
-            (vx + 8, vy + vh - 4),
+            (vx + 10, vy + vh - 5),
             (vx + vw - 6, vy + vh - 6),
-            (vx + vw + 150, vy + vh + 22),
-            (vx + 68, vy + vh + 26),
+            (vx + vw + 190, vy + vh + 26),
+            (vx + 72, vy + vh + 30),
         ],
-        fill=(24, 22, 20, 48),
+        fill=(32, 26, 20, 62),
     )
-    shd.ellipse([vx - 12, vy + vh - 9, vx + vw + 16, vy + vh + 9], fill=(16, 14, 12, 110))
-    sh = sh.filter(ImageFilter.GaussianBlur(radius=10))
+    shd.ellipse([vx - 14, vy + vh - 10, vx + vw + 18, vy + vh + 10], fill=(22, 18, 14, 125))
+    sh = sh.filter(ImageFilter.GaussianBlur(radius=11))
     bg = Image.alpha_composite(bg.convert("RGBA"), sh).convert("RGB")
     bg.paste(v, (vx, vy), vmask)
     return bg

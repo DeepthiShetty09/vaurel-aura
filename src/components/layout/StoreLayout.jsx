@@ -181,29 +181,29 @@ export default function StoreLayout() {
 
       {/* Main Sticky Editorial Navbar */}
       <header className="sticky top-0 z-40 border-b border-border-light bg-ivory-surface/95 backdrop-blur-sm transition-colors duration-300">
-        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 px-4 sm:h-[72px] sm:px-6 xl:gap-4 xl:px-8">
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-1.5 px-3 sm:h-[72px] sm:gap-2 sm:px-6 xl:gap-4 xl:px-8">
           {/* Left: Mobile trigger + VAUREL AURA Logo */}
-          <div className="flex shrink-0 items-center gap-2.5">
+          <div className="flex min-w-0 shrink items-center gap-1.5 sm:gap-2.5">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation menu"
-              className="flex h-10 w-10 cursor-pointer items-center justify-center text-ink-primary lg:hidden"
+              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center text-ink-primary sm:h-10 sm:w-10 lg:hidden"
             >
               <Menu className="h-5 w-5" strokeWidth={1.6} />
             </button>
 
-            <Link to="/" className="flex items-center gap-2.5" aria-label="VAUREL AURA Home">
+            <Link to="/" className="flex min-w-0 items-center gap-2" aria-label="VAUREL AURA Home">
               <img
                 src="/logo.png"
                 alt="VAUREL AURA Official Crest"
-                className="h-9 w-9 rounded object-contain bg-obsidian-deep p-0.5 sm:h-10 sm:w-10"
+                className="h-8 w-8 shrink-0 rounded object-contain bg-obsidian-deep p-0.5 sm:h-10 sm:w-10"
               />
-              <div>
-                <span className="block font-serif text-xl font-semibold tracking-[0.16em] text-ink-primary uppercase sm:text-2xl">
+              <div className="min-w-0">
+                <span className="block truncate font-serif text-[15px] font-semibold tracking-[0.08em] text-ink-primary uppercase sm:text-2xl sm:tracking-[0.16em]">
                   {BRAND.name}
                 </span>
-                <span className="hidden sm:block text-[8px] font-semibold uppercase tracking-[0.26em] text-gold-hover">
+                <span className="block truncate text-[7px] font-semibold uppercase tracking-[0.16em] text-gold-hover sm:text-[8px] sm:tracking-[0.26em]">
                   {BRAND.tagline}
                 </span>
               </div>
@@ -324,14 +324,14 @@ export default function StoreLayout() {
             </Link>
           </nav>
 
-          {/* Right Utility Actions */}
-          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+          {/* Right Utility Actions (compact 3 icons on <640px so 320px viewports never crowd; Theme & Wishlist also inside mobile drawer) */}
+          <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
             <button
               type="button"
               onClick={toggleTheme}
               aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-border-light bg-ivory text-ink-primary transition-colors hover:border-gold hover:text-gold-hover"
+              className="hidden h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-border-light bg-ivory text-ink-primary transition-colors hover:border-gold hover:text-gold-hover sm:flex"
             >
               {isDark ? (
                 <Sun className="h-[18px] w-[18px]" strokeWidth={1.6} />
@@ -344,17 +344,17 @@ export default function StoreLayout() {
               type="button"
               onClick={() => setSearchOpen((v) => !v)}
               aria-label="Search fragrances"
-              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-ink-primary transition-colors hover:bg-ivory"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-ink-primary transition-colors hover:bg-ivory sm:h-10 sm:w-10"
             >
-              <Search className="h-[19px] w-[19px]" strokeWidth={1.6} />
+              <Search className="h-[18px] w-[18px] sm:h-[19px] sm:w-[19px]" strokeWidth={1.6} />
             </button>
 
             <Link
               to={user ? '/account' : '/login'}
               aria-label={user ? 'My Account' : 'Sign In'}
-              className="flex h-10 items-center gap-1.5 rounded-full px-2.5 text-ink-primary transition-colors hover:bg-ivory"
+              className="flex h-9 w-9 items-center justify-center gap-1.5 rounded-full text-ink-primary transition-colors hover:bg-ivory sm:h-10 sm:w-auto sm:px-2.5"
             >
-              <User className="h-[19px] w-[19px]" strokeWidth={1.6} />
+              <User className="h-[18px] w-[18px] sm:h-[19px] sm:w-[19px]" strokeWidth={1.6} />
               <span className="hidden text-[11px] font-medium tracking-wider uppercase xl:inline">
                 {user ? 'Account' : 'Sign In'}
               </span>
@@ -363,7 +363,7 @@ export default function StoreLayout() {
             <Link
               to="/wishlist"
               aria-label={`Wishlist (${wishlistIds.length} items)`}
-              className="relative flex h-10 w-10 items-center justify-center rounded-full text-ink-primary transition-colors hover:bg-ivory"
+              className="relative hidden h-10 w-10 items-center justify-center rounded-full text-ink-primary transition-colors hover:bg-ivory sm:flex"
             >
               <Heart className="h-[19px] w-[19px]" strokeWidth={1.6} />
               {wishlistIds.length > 0 ? (
@@ -377,11 +377,11 @@ export default function StoreLayout() {
               type="button"
               onClick={openDrawer}
               aria-label={`Shopping bag (${itemCount} items)`}
-              className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-ink-primary transition-colors hover:bg-ivory"
+              className="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-ink-primary transition-colors hover:bg-ivory sm:h-10 sm:w-10"
             >
-              <ShoppingBag className="h-[19px] w-[19px]" strokeWidth={1.6} />
+              <ShoppingBag className="h-[18px] w-[18px] sm:h-[19px] sm:w-[19px]" strokeWidth={1.6} />
               {itemCount > 0 ? (
-                <span className="absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-obsidian px-1 text-[10px] font-semibold text-gold">
+                <span className="absolute right-0.5 top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-obsidian px-1 text-[10px] font-semibold text-gold sm:right-1 sm:top-1">
                   {itemCount}
                 </span>
               ) : null}

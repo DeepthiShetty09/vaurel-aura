@@ -149,15 +149,66 @@ def main():
         if mir:
             im = ImageOps.mirror(im)
         rw, rh = im.size
-        graded = apply_grade(im, rm, gm, bm, sat=1.12, bright=1.03)
-        # Tint metallic cap region strictly inside the cap bounds (zero background halo)
-        cap_y1, cap_y2 = int(rh * 0.175), int(rh * 0.380)
-        cap_x1, cap_x2 = int(rw * 0.405), int(rw * 0.595)
+        graded = apply_grade(im, rm, gm, bm, sat=1.10, bright=1.02)
+        # Tint strictly within the metallic cylinder cap bounds (zero sky/wall halo box)
+        is_v2 = "v2" in donor_p.name
+        cap_y1 = int(rh * (0.172 if is_v2 else 0.200))
+        cap_y2 = int(rh * (0.354 if is_v2 else 0.384))
+        cap_x1 = int(rw * 0.405)
+        cap_x2 = int(rw * 0.595)
         cap_crop = apply_grade(graded.crop((cap_x1, cap_y1, cap_x2, cap_y2)), cm_r, cm_g, cm_b)
         graded.paste(cap_crop, (cap_x1, cap_y1))
-        lbox = (int(rw * 0.39), int(rh * 0.41), int(rw * 0.61), int(rh * 0.76))
-        labeled = stamp_label(graded, lbox, title, "Roll-On Perfume", "10ml · Oil", dark=dark_lbl)
-        labeled.save(SRC_DIR / fname, format="JPEG", quality=92)
+
+        # Wrap-around flush cotton-paper label hugging exact glass cylinder walls (0.403..0.597)
+        lx1 = int(rw * 0.403)
+        lx2 = int(rw * 0.597)
+        ly1 = int(rh * (0.495 if is_v2 else 0.468))
+        ly2 = int(rh * (0.715 if is_v2 else 0.735))
+        lw, lh = lx2 - lx1, ly2 - ly1
+        lbg = (24, 23, 22) if dark_lbl else (244, 240, 232)
+        lbl_strip = Image.new("RGB", (lw, lh), lbg)
+        import random, math
+        rnd = random.Random(len(title) + 17)
+        lpx = lbl_strip.load()
+        for y in range(lh):
+            for x in range(lw):
+                norm = x / max(1, lw - 1)
+                curve = 0.85 + 0.15 * math.sin(math.pi * (0.10 + 0.80 * norm))
+                n = rnd.randint(-3, 3)
+                lpx[x, y] = (
+                    min(255, max(0, int((lbg[0] + n) * curve))),
+                    min(255, max(0, int((lbg[1] + n) * curve))),
+                    min(255, max(0, int((lbg[2] + n) * curve))),
+                )
+        ld = ImageDraw.Draw(lbl_strip)
+        gold_accent = (201, 168, 106)
+        bc = (214, 182, 118) if dark_lbl else (26, 24, 22)
+        tc = (248, 245, 240) if dark_lbl else (16, 16, 16)
+        sub_c = (200, 194, 184) if dark_lbl else (68, 64, 58)
+        border_c = (94, 78, 52) if dark_lbl else (210, 198, 178)
+        ld.rectangle([(3, 3), (lw - 4, lh - 4)], outline=border_c, width=1)
+        try:
+            fb = ImageFont.truetype("times.ttf", 14)
+            ft = ImageFont.truetype("times.ttf", 17)
+            ff = ImageFont.truetype("arial.ttf", 11)
+            ftg = ImageFont.truetype("arial.ttf", 8)
+        except Exception:
+            fb = ft = ff = ftg = ImageFont.load_default()
+        cx = lw // 2
+        ld.polygon([(cx, int(lh * 0.08)), (cx + 4, int(lh * 0.11)), (cx, int(lh * 0.14)), (cx - 4, int(lh * 0.11))], fill=gold_accent)
+        ld.text((cx, int(lh * 0.21)), "VAUREL AURA", fill=bc, anchor="mm", font=fb)
+        ld.line([(int(lw * 0.20), int(lh * 0.29)), (int(lw * 0.80), int(lh * 0.29))], fill=gold_accent, width=1)
+        words = title.split()
+        if len(words) >= 2:
+            mid = len(words) // 2
+            ld.text((cx, int(lh * 0.43)), " ".join(words[:mid]), fill=tc, anchor="mm", font=ft)
+            ld.text((cx, int(lh * 0.55)), " ".join(words[mid:]), fill=tc, anchor="mm", font=ft)
+        else:
+            ld.text((cx, int(lh * 0.49)), title, fill=tc, anchor="mm", font=ft)
+        ld.text((cx, int(lh * 0.72)), "10ML · ROLL-ON OIL", fill=sub_c, anchor="mm", font=ff)
+        ld.text((cx, int(lh * 0.87)), "WEAR YOUR AURA", fill=(195, 160, 95) if dark_lbl else (142, 112, 60), anchor="mm", font=ftg)
+        graded.paste(lbl_strip, (lx1, ly1))
+        graded.save(SRC_DIR / fname, format="JPEG", quality=92)
 
     print("Generated 2 spray replacements + 6 Solid Perfume Balms + 6 Roll-On Perfumes.")
 

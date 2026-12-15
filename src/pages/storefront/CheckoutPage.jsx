@@ -7,11 +7,14 @@ import {
   CreditCard,
   FileText,
   Info,
+  Loader2,
   MapPin,
   Plus,
+  QrCode,
   ShieldCheck,
   Smartphone,
   Truck,
+  X,
 } from 'lucide-react';
 import {
   COMMERCE_RULES,
@@ -46,6 +49,15 @@ function loadRazorpayScript() {
   });
 }
 
+const IN_APP_UPI_PLATFORMS = [
+  { id: 'qr', label: 'In-App QR', desc: 'Confirm QR directly here' },
+  { id: 'gpay', label: 'Google Pay', desc: 'Test GPay simulation' },
+  { id: 'phonepe', label: 'PhonePe', desc: 'Test PhonePe simulation' },
+  { id: 'paytm', label: 'Paytm', desc: 'Test Paytm simulation' },
+  { id: 'bhim', label: 'BHIM UPI', desc: 'Test BHIM simulation' },
+  { id: 'vpa', label: 'UPI ID', desc: 'Test VPA (success@razorpay)' },
+];
+
 export default function CheckoutPage() {
   const { user, profile } = useAuth();
   const {
@@ -79,6 +91,10 @@ export default function CheckoutPage() {
   const [shippingMethod, setShippingMethod] = useState('standard');
   const [paymentMethod, setPaymentMethod] = useState('razorpay');
   const [rzpChannel, setRzpChannel] = useState('upi'); // 'upi' | 'card'
+  const [upiPlatform, setUpiPlatform] = useState('qr');
+  const [upiVpaInput, setUpiVpaInput] = useState('');
+  const [inAppUpiSession, setInAppUpiSession] = useState(null);
+  const [verifyingInApp, setVerifyingInApp] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState(null);
   const [placing, setPlacing] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -89,6 +105,62 @@ export default function CheckoutPage() {
     navigator.clipboard.writeText('success@razorpay');
     setCopiedTestUpi(true);
     setTimeout(() => setCopiedTestUpi(false), 2000);
+  }
+
+  async function confirmInAppTestUpi() {
+    if (!inAppUpiSession) return;
+    setVerifyingInApp(true);
+    setErrorMsg('');
+
+    try {
+      const { data: verifyRes, error: verifyErr } =
+        await supabase.functions.invoke('verify-razorpay-payment', {
+          body: {
+            mode: 'in_app_test_upi',
+            order_id: inAppUpiSession.order_id,
+            razorpay_order_id: inAppUpiSession.razorpay_order_id,
+            upi_provider: inAppUpiSession.platformId,
+            upi_vpa: inAppUpiSession.upiVpa || 'success@razorpay',
+          },
+        });
+
+      if (verifyErr || !verifyRes?.verified) {
+        throw new Error(
+          verifyErr?.message ||
+            verifyRes?.error ||
+            'Unable to verify in-app test payment.'
+        );
+      }
+
+      clearCart();
+      setConfirmedOrder({
+        id: inAppUpiSession.order_id,
+        order_number: inAppUpiSession.order_number,
+        total_amount_inr: inAppUpiSession.amount_inr,
+        payment_method: `${inAppUpiSession.platformLabel} (In-App Test Mode)`,
+        payment_status: 'paid',
+        status: 'confirmed',
+        isTestMode: true,
+      });
+      setInAppUpiSession(null);
+    } catch (err) {
+      setErrorMsg(err.message || 'In-app test UPI verification failed.');
+    } finally {
+      setVerifyingInApp(false);
+    }
+  }
+
+  async function cancelInAppTestUpi() {
+    if (!inAppUpiSession) return;
+    setVerifyingInApp(true);
+    await supabase
+      .rpc('cancel_pending_razorpay_order', {
+        p_order_id: inAppUpiSession.order_id,
+      })
+      .catch(() => {});
+    setInAppUpiSession(null);
+    setVerifyingInApp(false);
+    setErrorMsg('In-app UPI test checkout cancelled. Your bag items have been preserved.');
   }
 
   useEffect(() => {
@@ -248,7 +320,41 @@ export default function CheckoutPage() {
         return;
       }
 
-      // Razorpay Test Mode flow via Supabase Edge Functions
+      // Razorpay Test Mode: In-app QR / Mobile UPI confirmation (NO external app launch, NO real bank debit)
+      if (rzpChannel === 'upi') {
+        const { data: rzpOrder, error: fnErr } = await supabase.functions.invoke(
+          'create-razorpay-order',
+          { body: { order_id: data.order_id } }
+        );
+
+        if (fnErr || !rzpOrder?.razorpay_order_id) {
+          await supabase.rpc('cancel_pending_razorpay_order', {
+            p_order_id: data.order_id,
+          });
+          throw new Error(
+            fnErr?.message ||
+              rzpOrder?.error ||
+              'Razorpay Test Mode order creation failed. Ensure Edge Functions & Secrets are deployed.'
+          );
+        }
+
+        const chosenPlatform =
+          IN_APP_UPI_PLATFORMS.find((p) => p.id === upiPlatform) ||
+          IN_APP_UPI_PLATFORMS[0];
+        setInAppUpiSession({
+          order_id: data.order_id,
+          order_number: data.order_number,
+          razorpay_order_id: rzpOrder.razorpay_order_id,
+          amount_inr: data.total_amount_inr ?? grandTotal,
+          platformId: chosenPlatform.id,
+          platformLabel: chosenPlatform.label,
+          upiVpa: upiVpaInput.trim() || 'success@razorpay',
+        });
+        setPlacing(false);
+        return;
+      }
+
+      // Razorpay Test Mode Card / NetBanking Modal flow via Supabase Edge Functions
       const scriptLoaded = await loadRazorpayScript();
       if (!scriptLoaded || !window.Razorpay) {
         await supabase.rpc('cancel_pending_razorpay_order', {
@@ -405,8 +511,10 @@ export default function CheckoutPage() {
               <p className="eyebrow-luxury text-gold-hover">
                 VAUREL AURA · WEAR YOUR AURA
               </p>
-              <h1 className="mt-1 font-serif text-4xl font-medium">
-                Order Confirmed
+              <h1 className="mt-1 font-serif text-3xl font-medium sm:text-4xl">
+                {confirmedOrder.payment_status === 'paid'
+                  ? 'Payment Completed — Order Placed'
+                  : 'Order Confirmed'}
               </h1>
               <p className="mt-2 text-sm text-ink-secondary">
                 Order <strong>{confirmedOrder.order_number}</strong> is queued at our
@@ -731,15 +839,86 @@ export default function CheckoutPage() {
                   />
                   <div>
                     <p className="font-semibold">
-                      UPI via Razorpay (Test Mode)
+                      In-App UPI / QR via Razorpay (Test Mode)
                     </p>
                     <p className="text-xs text-ink-muted">
-                      Google Pay, PhonePe, Paytm, BHIM UPI &amp; test VPA (e.g. success@razorpay)
+                      GPay, PhonePe, Paytm, BHIM or QR — completes right here in-app (no external redirect)
                     </p>
                   </div>
                 </div>
                 <Smartphone className="h-4 w-4 shrink-0 text-gold-hover" />
               </label>
+
+              {paymentMethod === 'razorpay' && rzpChannel === 'upi' ? (
+                <div className="rounded-card border border-gold/40 bg-ivory p-4 text-xs space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-gold-hover">
+                      <QrCode className="h-3.5 w-3.5 shrink-0" />
+                      Select In-App UPI / QR Platform (Zero Bank Deduction)
+                    </span>
+                    <span className="rounded-full border border-semantic-success/30 bg-semantic-success-bg px-2.5 py-0.5 text-[10px] font-semibold text-semantic-success">
+                      No External App Launch
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {IN_APP_UPI_PLATFORMS.map((plat) => (
+                      <button
+                        key={plat.id}
+                        type="button"
+                        onClick={() => setUpiPlatform(plat.id)}
+                        className={`min-h-[44px] rounded-btn border px-2.5 py-2 text-left transition-colors ${
+                          upiPlatform === plat.id
+                            ? 'border-gold bg-obsidian text-white'
+                            : 'border-border-light bg-ivory-surface text-ink-primary hover:border-gold'
+                        }`}
+                      >
+                        <span className="block text-[11px] font-semibold">
+                          {plat.label}
+                        </span>
+                        <span
+                          className={`block text-[10px] ${
+                            upiPlatform === plat.id
+                              ? 'text-gold-soft'
+                              : 'text-ink-muted'
+                          }`}
+                        >
+                          {plat.desc}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+
+                  {upiPlatform === 'vpa' ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        value={upiVpaInput}
+                        onChange={(e) => setUpiVpaInput(e.target.value)}
+                        placeholder="Enter test UPI ID (e.g. success@razorpay)"
+                        className="h-10 min-w-0 flex-1 rounded-btn border border-border-light bg-ivory-surface px-3 text-xs text-ink-primary"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUpiVpaInput('success@razorpay');
+                          copyTestVpa();
+                        }}
+                        className="inline-flex h-10 items-center gap-1 rounded-btn border border-gold/50 bg-ivory-surface px-3 text-[11px] font-semibold text-ink-primary hover:border-gold"
+                      >
+                        <Copy className="h-3 w-3 text-gold-hover" />
+                        {copiedTestUpi ? 'Filled' : 'Use success@razorpay'}
+                      </button>
+                    </div>
+                  ) : null}
+
+                  <p className="text-[11px] leading-relaxed text-ink-secondary">
+                    Clicking <strong>Place Order</strong> opens VAUREL AURA&apos;s in-app Test UPI
+                    confirmation panel—never triggering <code>upi://</code> external apps and
+                    never charging any real bank account.
+                  </p>
+                </div>
+              ) : null}
 
               <label
                 className={`flex cursor-pointer items-center justify-between rounded-btn border p-3.5 text-sm ${
@@ -960,6 +1139,115 @@ export default function CheckoutPage() {
           </div>
         </div>
       </div>
+
+      {/* In-App Test UPI & QR Verification Modal (No external app redirect, ₹0 bank deduction) */}
+      {inAppUpiSession ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-obsidian/70 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="In-App Test UPI Payment Confirmation"
+        >
+          <div className="relative max-h-[92vh] w-full max-w-md overflow-y-auto rounded-card border border-gold/50 bg-ivory-surface p-6 text-ink-primary shadow-2xl space-y-5">
+            <button
+              type="button"
+              disabled={verifyingInApp}
+              onClick={cancelInAppTestUpi}
+              aria-label="Cancel payment"
+              className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border border-border-light bg-ivory text-ink-muted hover:border-gold hover:text-ink-primary"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div className="text-center space-y-1">
+              <p className="eyebrow-luxury text-gold-hover">
+                VAUREL AURA · RAZORPAY TEST MODE
+              </p>
+              <h3 className="font-serif text-2xl font-medium">
+                {inAppUpiSession.platformLabel} In-App Confirmation
+              </h3>
+              <p className="text-xs text-ink-secondary">
+                Order <strong>{inAppUpiSession.order_number}</strong> · Amount{' '}
+                <strong>{formatINR(inAppUpiSession.amount_inr)}</strong>
+              </p>
+            </div>
+
+            <div className="flex flex-col items-center rounded-card border border-border-light bg-ivory p-4 text-center space-y-3">
+              {/* Crisp deterministic Test Mode SVG QR badge */}
+              <div className="rounded-xl border border-gold/40 bg-white p-3 shadow-sm">
+                <svg
+                  viewBox="0 0 120 120"
+                  className="h-32 w-32 text-obsidian"
+                  aria-label="Razorpay Test Mode QR"
+                >
+                  <rect width="120" height="120" fill="#FFFFFF" />
+                  <rect x="8" y="8" width="32" height="32" fill="none" stroke="currentColor" strokeWidth="6" />
+                  <rect x="17" y="17" width="14" height="14" fill="currentColor" />
+                  <rect x="80" y="8" width="32" height="32" fill="none" stroke="currentColor" strokeWidth="6" />
+                  <rect x="89" y="17" width="14" height="14" fill="currentColor" />
+                  <rect x="8" y="80" width="32" height="32" fill="none" stroke="currentColor" strokeWidth="6" />
+                  <rect x="17" y="89" width="14" height="14" fill="currentColor" />
+                  <rect x="48" y="12" width="8" height="8" fill="currentColor" />
+                  <rect x="64" y="16" width="8" height="14" fill="currentColor" />
+                  <rect x="48" y="34" width="22" height="8" fill="currentColor" />
+                  <rect x="12" y="50" width="16" height="8" fill="currentColor" />
+                  <rect x="36" y="48" width="12" height="16" fill="#C9A86A" />
+                  <rect x="54" y="50" width="14" height="14" fill="currentColor" />
+                  <rect x="76" y="48" width="12" height="8" fill="currentColor" />
+                  <rect x="96" y="50" width="16" height="12" fill="currentColor" />
+                  <rect x="48" y="72" width="10" height="12" fill="currentColor" />
+                  <rect x="66" y="72" width="18" height="8" fill="currentColor" />
+                  <rect x="92" y="72" width="18" height="16" fill="currentColor" />
+                  <rect x="50" y="94" width="18" height="14" fill="currentColor" />
+                  <rect x="76" y="90" width="10" height="18" fill="currentColor" />
+                  <rect x="94" y="96" width="16" height="12" fill="currentColor" />
+                </svg>
+              </div>
+              <div className="space-y-1 text-[11px] text-ink-secondary">
+                <p className="inline-flex items-center gap-1.5 font-semibold text-semantic-success">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  No external GPay / PhonePe app launched · ₹0 deducted from bank
+                </p>
+                <p>
+                  Razorpay Order Ref:{' '}
+                  <span className="font-mono text-[10px]">
+                    {inAppUpiSession.razorpay_order_id}
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                disabled={verifyingInApp}
+                onClick={confirmInAppTestUpi}
+                className="btn-gold w-full gap-2 disabled:opacity-60"
+              >
+                {verifyingInApp ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Verifying Payment...
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="h-4 w-4" />
+                    Confirm In-App Test Payment ({formatINR(inAppUpiSession.amount_inr)})
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                disabled={verifyingInApp}
+                onClick={cancelInAppTestUpi}
+                className="btn-outline-dark w-full !h-10 !text-xs disabled:opacity-60"
+              >
+                Cancel &amp; Restore Bag
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
