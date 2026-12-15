@@ -478,7 +478,7 @@ export default function ShopPage({ mode = 'shop' }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
             <span className="text-xs text-ink-muted">
               Showing {filteredProducts.length} in-stock fragrances
             </span>
@@ -507,7 +507,7 @@ export default function ShopPage({ mode = 'shop' }) {
 
           <div className="lg:col-span-9">
             {loading ? (
-              <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 min-[400px]:grid-cols-2 md:grid-cols-3">
                 {Array.from({ length: 6 }).map((_, idx) => (
                   <div
                     key={idx}
@@ -530,7 +530,7 @@ export default function ShopPage({ mode = 'shop' }) {
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:gap-5">
+              <div className="grid grid-cols-1 gap-4 min-[400px]:grid-cols-2 md:grid-cols-3 lg:gap-5">
                 {filteredProducts.map((product) => (
                   <ProductCard
                     key={product.id}

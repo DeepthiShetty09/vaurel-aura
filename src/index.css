@@ -114,12 +114,16 @@ html.dark .storefront-shell select option {
     scroll-behavior: smooth;
     background-color: var(--bg-ivory);
     color: var(--text-primary);
+    overflow-x: clip;
+    max-width: 100%;
   }
 
   body {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+    max-width: 100%;
   }
 
   h1,
@@ -231,6 +235,7 @@ html.dark .storefront-shell select option {
 @media (max-width: 768px) {
   .product-image {
     height: auto !important;
+    width: 100% !important;
   }
 }
 

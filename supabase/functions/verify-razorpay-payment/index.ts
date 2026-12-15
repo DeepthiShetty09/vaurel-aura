@@ -84,7 +84,7 @@ Deno.serve(async (req) => {
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
     const { data: order, error: orderErr } = await adminClient
       .from('orders')
-      .select('id, order_number, user_id, razorpay_order_id, payment_status')
+      .select('id, order_number, user_id, razorpay_order_id, razorpay_payment_id, total_amount_inr, payment_status')
       .eq('id', order_id)
       .single();
 
@@ -112,6 +112,24 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Idempotent guard: already verified cleanly
+    if (order.payment_status === 'paid' && order.razorpay_payment_id === razorpay_payment_id) {
+      return new Response(
+        JSON.stringify({
+          verified: true,
+          already_verified: true,
+          order_id: order.id,
+          order_number: order.order_number,
+          payment_status: 'paid',
+          status: 'confirmed',
+        }),
+        {
+          status: 200,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        }
+      );
+    }
+
     const expectedSig = await computeHmacSha256Hex(
       rzpKeySecret,
       `${razorpay_order_id}|${razorpay_payment_id}`
@@ -130,6 +148,39 @@ Deno.serve(async (req) => {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         }
       );
+    }
+
+    // Cross-check payment state & amount directly with Razorpay REST API when RAZORPAY_KEY_ID is configured
+    const rzpKeyId = Deno.env.get('RAZORPAY_KEY_ID');
+    if (rzpKeyId) {
+      const rzpResp = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(razorpay_payment_id)}`, {
+        headers: {
+          Authorization: `Basic ${btoa(`${rzpKeyId}:${rzpKeySecret}`)}`,
+        },
+      });
+      if (rzpResp.ok) {
+        const paymentObj = await rzpResp.json();
+        const expectedPaise = Math.round(Number(order.total_amount_inr || 0) * 100);
+        if (
+          paymentObj.order_id !== razorpay_order_id ||
+          paymentObj.currency !== 'INR' ||
+          (expectedPaise > 0 && Number(paymentObj.amount) !== expectedPaise) ||
+          !['captured', 'authorized'].includes(String(paymentObj.status || '').toLowerCase())
+        ) {
+          await adminClient
+            .from('orders')
+            .update({ payment_status: 'failed' })
+            .eq('id', order.id);
+
+          return new Response(
+            JSON.stringify({ verified: false, error: 'Razorpay payment details mismatch.' }),
+            {
+              status: 400,
+              headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+            }
+          );
+        }
+      }
     }
 
     const { error: updErr } = await adminClient

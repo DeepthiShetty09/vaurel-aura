@@ -233,7 +233,7 @@ export default function AccountPage() {
                         {order.payment_method.toUpperCase()} ({order.payment_status})
                       </p>
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                       <span className="rounded-btn bg-obsidian px-3 py-1 text-xs font-semibold uppercase text-gold">
                         {order.status}
                       </span>
@@ -283,7 +283,7 @@ export default function AccountPage() {
               </Link>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 min-[400px]:grid-cols-2 md:grid-cols-4">
               {wishlistedProducts.map((p) => (
                 <ProductCard key={p.id} product={p} variant="light" />
               ))}

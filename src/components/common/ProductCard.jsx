@@ -269,7 +269,7 @@ export default function ProductCard({ product, variant = 'light' }) {
                       key={v.id}
                       type="button"
                       onClick={(e) => handleSelectVariant(e, v)}
-                      className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase transition-colors ${
+                      className={`min-h-[30px] cursor-pointer rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase transition-colors ${
                         isSelected
                           ? 'border-gold bg-gold text-obsidian'
                           : isDark
@@ -323,7 +323,7 @@ export default function ProductCard({ product, variant = 'light' }) {
                 <button
                   type="button"
                   onClick={handleQuickAdd}
-                  className={`flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-btn px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] transition-colors duration-200 ${
+                  className={`flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-btn px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] transition-colors duration-200 ${
                     isDark
                       ? 'bg-gold text-obsidian hover:bg-gold-soft'
                       : 'bg-obsidian-cta text-white hover:bg-gold hover:text-obsidian'
@@ -365,7 +365,7 @@ export default function ProductCard({ product, variant = 'light' }) {
           aria-label={`Quick view ${product.name}`}
         >
           <div className="fixed inset-0" onClick={() => setQuickViewOpen(false)} />
-          <div className="relative z-10 grid w-full max-w-3xl overflow-hidden rounded-card border border-border-light bg-ivory-surface text-ink-primary shadow-2xl sm:grid-cols-12">
+          <div className="relative z-10 grid max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-card border border-border-light bg-ivory-surface text-ink-primary shadow-2xl sm:grid-cols-12">
             <button
               type="button"
               onClick={() => setQuickViewOpen(false)}

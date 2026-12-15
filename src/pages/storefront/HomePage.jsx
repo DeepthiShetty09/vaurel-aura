@@ -268,16 +268,16 @@ export default function HomePage() {
                     className="luxury-transition group-hover:scale-[1.02]"
                   />
                 </div>
-                <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between rounded-xl border border-border-light bg-ivory-surface/95 px-4 py-3 backdrop-blur-md shadow-sm">
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-gold-hover">
+                <div className="absolute bottom-2.5 left-2.5 right-2.5 flex flex-col items-start gap-1.5 rounded-xl border border-border-light bg-ivory-surface/95 p-2.5 backdrop-blur-md shadow-sm sm:bottom-4 sm:left-4 sm:right-4 sm:flex-row sm:items-center sm:justify-between sm:px-4 sm:py-3">
+                  <div className="min-w-0">
+                    <p className="text-[9px] font-semibold uppercase tracking-[0.12em] text-gold-hover sm:text-[10px] sm:tracking-[0.14em]">
                       Bestseller · Velvet Collection
                     </p>
-                    <p className="font-serif text-lg font-medium text-ink-primary">
+                    <p className="font-serif text-sm font-medium text-ink-primary sm:text-lg">
                       VAUREL AURA Velvet Gold
                     </p>
                   </div>
-                  <span className="rounded-full bg-obsidian-cta px-3 py-1.5 text-[11px] font-semibold text-white">
+                  <span className="shrink-0 rounded-full bg-obsidian-cta px-2.5 py-1 text-[10px] font-semibold text-white sm:px-3 sm:py-1.5 sm:text-[11px]">
                     ₹499 – ₹1,999
                   </span>
                 </div>

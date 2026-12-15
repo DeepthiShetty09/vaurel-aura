@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  Check,
   CheckCircle2,
+  Copy,
   CreditCard,
   FileText,
+  Info,
   MapPin,
   Plus,
   ShieldCheck,
@@ -79,6 +82,14 @@ export default function CheckoutPage() {
   const [confirmedOrder, setConfirmedOrder] = useState(null);
   const [placing, setPlacing] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [copiedTestUpi, setCopiedTestUpi] = useState(false);
+
+  function copyTestVpa() {
+    if (!navigator.clipboard) return;
+    navigator.clipboard.writeText('success@razorpay');
+    setCopiedTestUpi(true);
+    setTimeout(() => setCopiedTestUpi(false), 2000);
+  }
 
   useEffect(() => {
     if (user && isSupabaseConfigured) {
@@ -340,6 +351,7 @@ export default function CheckoutPage() {
                   : 'Razorpay Online (Test Mode)',
               payment_status: 'paid',
               status: 'confirmed',
+              isTestMode: true,
             });
             setPlacing(false);
           } catch (verErr) {
@@ -400,6 +412,12 @@ export default function CheckoutPage() {
                 Order <strong>{confirmedOrder.order_number}</strong> is queued at our
                 Udupi atelier for preparation and dispatch.
               </p>
+              {confirmedOrder.isTestMode ? (
+                <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-ivory px-3 py-1 text-[11px] font-medium text-gold-hover">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  Razorpay Test Mode — ₹0 real money deducted from your bank
+                </p>
+              ) : null}
             </div>
 
             <div className="grid grid-cols-1 gap-3 rounded-card border border-border-light bg-ivory p-4 text-left text-xs sm:grid-cols-3">
@@ -752,6 +770,40 @@ export default function CheckoutPage() {
                 </div>
                 <ShieldCheck className="h-4 w-4 shrink-0 text-gold-hover" />
               </label>
+
+              {paymentMethod === 'razorpay' ? (
+                <div className="rounded-btn border border-gold/40 bg-ivory p-3.5 text-xs space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-gold-hover">
+                      <Info className="h-3.5 w-3.5 shrink-0" />
+                      Razorpay Test Mode — Zero real money is deducted from your bank
+                    </span>
+                    <button
+                      type="button"
+                      onClick={copyTestVpa}
+                      className="inline-flex min-h-[32px] items-center gap-1.5 rounded-btn border border-gold/50 bg-ivory-surface px-2.5 py-1 text-[11px] font-semibold text-ink-primary hover:border-gold"
+                    >
+                      {copiedTestUpi ? (
+                        <>
+                          <Check className="h-3 w-3 text-semantic-success" />
+                          Copied success@razorpay
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3 text-gold-hover" />
+                          Copy Test UPI: success@razorpay
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-ink-secondary">
+                    Note: Live phone apps (Google Pay / PhonePe) reject sandbox test QRs. To test
+                    UPI in Razorpay&apos;s modal, enter <strong>success@razorpay</strong> (or{' '}
+                    <strong>failure@razorpay</strong> to test failed-order rollback) in the UPI ID
+                    field, or choose NetBanking / Cards Test Mode.
+                  </p>
+                </div>
+              ) : null}
 
               <label
                 className={`flex items-center justify-between rounded-btn border p-3.5 text-sm ${

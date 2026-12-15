@@ -193,10 +193,10 @@ def compose_10ml_travel_atomizer(
         cb = cb.point(lambda c: int(c * 0.25))
         v.paste(Image.merge("RGB", (cr, cg, cb)), (0, 0))
 
-    # Wrap-around inset curved cotton-paper label showing transparent glass walls on left & right sides
-    lx1, ly1, lx2, ly2 = (6, int(vh * 0.42), vw - 6, int(vh * 0.84)) if use_steel else (6, int(vh * 0.43), vw - 6, int(vh * 0.77))
+    # Wrap-around inset curved cotton-paper label preserving visible left & right glass walls
+    lx1, ly1, lx2, ly2 = (12, int(vh * 0.42), vw - 12, int(vh * 0.83)) if use_steel else (10, int(vh * 0.43), vw - 10, int(vh * 0.77))
     lw, lh = lx2 - lx1, ly2 - ly1
-    lbg = (24, 23, 22) if dark_lbl else (247, 244, 238)
+    lbg = (24, 23, 22) if dark_lbl else (248, 245, 239)
     lbl_strip = Image.new("RGB", (lw, lh), lbg)
     # Subtle matte cotton paper texture across label so it reads like textured cardstock
     import random
@@ -212,19 +212,22 @@ def compose_10ml_travel_atomizer(
                 min(255, max(0, b0 + n)),
             )
     ld = ImageDraw.Draw(lbl_strip)
-    # Crisp 1px top/bottom paper edge highlight & recess shadow so cardstock looks affixed flush to glass
+    # Subtle hairline inset cardstock frame + top/bottom recessed glass seam
+    border_clr = (98, 82, 54) if dark_lbl else (208, 194, 170)
+    ld.rectangle([(3, 3), (lw - 4, lh - 4)], outline=border_clr, width=1)
     ld.line([(0, 0), (lw - 1, 0)], fill=(215, 205, 190) if not dark_lbl else (90, 78, 56))
-    ld.line([(0, lh - 1), (lw - 1, lh - 1)], fill=(195, 186, 172) if not dark_lbl else (10, 10, 12))
+    ld.line([(0, lh - 1), (lw - 1, lh - 1)], fill=(180, 170, 156) if not dark_lbl else (10, 10, 12))
     try:
-        fb = ImageFont.truetype("times.ttf", 16)
-        ft = ImageFont.truetype("times.ttf", 18)
-        fs = ImageFont.truetype("arial.ttf", 11)
-        ftag = ImageFont.truetype("arial.ttf", 8)
+        fb = ImageFont.truetype("times.ttf", 13 if not use_steel else 14)
+        ft = ImageFont.truetype("times.ttf", 16 if not use_steel else 17)
+        fs = ImageFont.truetype("arial.ttf", 10 if not use_steel else 11)
+        ftag = ImageFont.truetype("arial.ttf", 7 if not use_steel else 8)
     except Exception:
         fb = ft = fs = ftag = ImageFont.load_default()
 
     tc = (248, 245, 240) if dark_lbl else (20, 18, 16)
     bc = (212, 180, 118) if dark_lbl else (28, 26, 24)
+    gold_accent = (201, 168, 106)
     short_title = (
         str(entry.get("name", "Signature"))
         .replace("VAUREL AURA ", "")
@@ -236,20 +239,31 @@ def compose_10ml_travel_atomizer(
     fmt_short = str(entry.get("format", "EDP") or "EDP").upper()
     vol_txt = f"{str(size_label).upper()} · {fmt_short}"
 
-    ld.text((lw // 2, int(lh * 0.16)), "VAUREL", fill=bc, anchor="mm", font=fb)
-    ld.text((lw // 2, int(lh * 0.27)), "AURA", fill=bc, anchor="mm", font=fb)
+    # Minimal geometric brand crest diamond + single-line VAUREL AURA wordmark + hairline rule
+    cx = lw // 2
+    ld.polygon([(cx, int(lh * 0.08)), (cx + 4, int(lh * 0.11)), (cx, int(lh * 0.14)), (cx - 4, int(lh * 0.11))], fill=gold_accent)
+    ld.text((cx, int(lh * 0.21)), "VAUREL AURA", fill=bc, anchor="mm", font=fb)
+    ld.line([(int(lw * 0.22), int(lh * 0.29)), (int(lw * 0.78), int(lh * 0.29))], fill=gold_accent, width=1)
+
     words = short_title.split()
     if len(words) >= 2:
         mid_w = len(words) // 2
-        ld.text((lw // 2, int(lh * 0.47)), " ".join(words[:mid_w]), fill=tc, anchor="mm", font=ft)
-        ld.text((lw // 2, int(lh * 0.59)), " ".join(words[mid_w:]), fill=tc, anchor="mm", font=ft)
+        ld.text((cx, int(lh * 0.44)), " ".join(words[:mid_w]), fill=tc, anchor="mm", font=ft)
+        ld.text((cx, int(lh * 0.56)), " ".join(words[mid_w:]), fill=tc, anchor="mm", font=ft)
     else:
-        ld.text((lw // 2, int(lh * 0.53)), short_title, fill=tc, anchor="mm", font=ft)
-    ld.text((lw // 2, int(lh * 0.77)), vol_txt, fill=(195, 160, 95) if dark_lbl else (72, 68, 62), anchor="mm", font=fs)
-    ld.text((lw // 2, int(lh * 0.90)), "WEAR YOUR AURA", fill=(195, 160, 95) if dark_lbl else (142, 112, 60), anchor="mm", font=ftag)
+        ld.text((cx, int(lh * 0.50)), short_title, fill=tc, anchor="mm", font=ft)
+    ld.text((cx, int(lh * 0.74)), vol_txt, fill=(195, 160, 95) if dark_lbl else (72, 68, 62), anchor="mm", font=fs)
+    ld.text((cx, int(lh * 0.88)), "WEAR YOUR AURA", fill=(195, 160, 95) if dark_lbl else (142, 112, 60), anchor="mm", font=ftag)
 
     lbl_strip = apply_cylindrical_shading(lbl_strip)
-    v.paste(lbl_strip, (lx1, ly1))
+    # Softly blend left/right 2px label seam into curved glass bottle surface
+    lmask = Image.new("L", (lw, lh), 255)
+    lmd = ImageDraw.Draw(lmask)
+    for px_edge in range(2):
+        alpha_e = 155 + px_edge * 50
+        lmd.line([(px_edge, 0), (px_edge, lh - 1)], fill=alpha_e)
+        lmd.line([(lw - 1 - px_edge, 0), (lw - 1 - px_edge, lh - 1)], fill=alpha_e)
+    v.paste(lbl_strip, (lx1, ly1), lmask)
 
     vmask = Image.new("L", (vw, vh), 0)
     vmd = ImageDraw.Draw(vmask)

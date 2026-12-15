@@ -161,7 +161,7 @@ export default function StoreLayout() {
   }
 
   return (
-    <div className="storefront-shell flex min-h-screen flex-col bg-ivory-surface text-ink-primary transition-colors duration-300">
+    <div className="storefront-shell flex min-h-screen flex-col overflow-x-clip bg-ivory-surface text-ink-primary transition-colors duration-300">
       {/* Top Announcement Strip */}
       <div className="bg-obsidian-deep text-white">
         <div className="mx-auto flex max-w-[1440px] items-center justify-between px-4 py-2 text-[11px] tracking-[0.08em] sm:px-8">
@@ -393,7 +393,7 @@ export default function StoreLayout() {
         {searchOpen ? (
           <div className="border-t border-border-light bg-white px-4 py-5 shadow-floating-bar sm:px-8">
             <div className="mx-auto max-w-4xl">
-              <form onSubmit={handleSearchSubmit} className="flex items-center gap-3">
+              <form onSubmit={handleSearchSubmit} className="flex flex-wrap items-center gap-2 sm:flex-nowrap sm:gap-3">
                 <Search className="h-4 w-4 text-ink-muted shrink-0" />
                 <input
                   type="text"
@@ -401,22 +401,24 @@ export default function StoreLayout() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search perfumes, notes, Noir, Rose, Discovery Minis..."
-                  className="h-11 flex-1 border-b border-border-light bg-transparent text-sm text-ink-primary placeholder:text-ink-muted focus:border-gold focus:outline-none"
+                  className="h-11 min-w-0 flex-1 border-b border-border-light bg-transparent text-sm text-ink-primary placeholder:text-ink-muted focus:border-gold focus:outline-none"
                 />
-                <button
-                  type="submit"
-                  className="btn-obsidian !h-10 !px-5 !text-[11px]"
-                >
-                  Search
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSearchOpen(false)}
-                  aria-label="Close search"
-                  className="flex h-10 w-10 items-center justify-center rounded-full text-ink-muted hover:bg-ivory hover:text-ink-primary"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="submit"
+                    className="btn-obsidian !h-10 !px-4 sm:!px-5 !text-[11px]"
+                  >
+                    Search
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSearchOpen(false)}
+                    aria-label="Close search"
+                    className="flex h-10 w-10 items-center justify-center rounded-full text-ink-muted hover:bg-ivory hover:text-ink-primary"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
               </form>
 
               <div className="mt-4">
@@ -466,7 +468,7 @@ export default function StoreLayout() {
             className="fixed inset-0 bg-obsidian/65 backdrop-blur-sm"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="relative z-10 flex h-full w-72 flex-col bg-obsidian p-6 text-ink-on-dark">
+          <div className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col bg-obsidian p-6 text-ink-on-dark">
             <div className="flex items-center justify-between border-b border-border-dark pb-4">
               <div className="flex items-center gap-2">
                 <img src="/logo.png" alt="VAUREL AURA" className="h-8 w-8 object-contain" />
