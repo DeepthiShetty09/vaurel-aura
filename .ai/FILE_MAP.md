@@ -8,6 +8,7 @@
 - `supabase/phase4_razorpay_and_audit.sql` — Additive Phase 4 Razorpay verification & cancellation rollback SQL (`orders.razorpay_signature`, `cancel_pending_razorpay_order`).
 - `supabase/phase5_auth_admin_lock.sql` — Additive Phase 5 restricted super-admin onboarding & trigger enforcement locked to `deepthishetty.mca.2025@pim.ac.in`.
 - `supabase/phase6_cod_unlimited_rules.sql` — Additive Phase 6 unlimited COD enablement (`cod_free_threshold = 1000`, `cod_fee = 59` `<= ₹1,000`, `₹0` `> ₹1,000`, cap removed from `place_customer_order`).
+- `supabase/phase7_upi_confirm_rpc.sql` — Additive Phase 7 `confirm_upi_qr_order()` RPC cleanly confirming authenticated UPI/QR orders with server-side validation.
 - `supabase/functions/create-razorpay-order/index.ts` — Supabase Edge Function authenticating JWT and creating server-priced Razorpay orders.
 - `supabase/functions/verify-razorpay-payment/index.ts` — Supabase Edge Function verifying `HMAC-SHA256` payment signature and confirming orders.
 - `package.json`, `vite.config.js`, `tailwind.config.js`, `postcss.config.js`, `index.html`, `vercel.json`, `.env`, `.env.example`, `.gitignore`.

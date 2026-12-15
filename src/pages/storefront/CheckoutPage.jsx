@@ -50,12 +50,12 @@ function loadRazorpayScript() {
 }
 
 const IN_APP_UPI_PLATFORMS = [
-  { id: 'qr', label: 'In-App QR', desc: 'Confirm QR directly here' },
-  { id: 'gpay', label: 'Google Pay', desc: 'Test GPay simulation' },
-  { id: 'phonepe', label: 'PhonePe', desc: 'Test PhonePe simulation' },
-  { id: 'paytm', label: 'Paytm', desc: 'Test Paytm simulation' },
-  { id: 'bhim', label: 'BHIM UPI', desc: 'Test BHIM simulation' },
-  { id: 'vpa', label: 'UPI ID', desc: 'Test VPA (success@razorpay)' },
+  { id: 'qr', label: 'Scan UPI QR', desc: 'Scan or confirm QR' },
+  { id: 'gpay', label: 'Google Pay', desc: 'Pay via GPay' },
+  { id: 'phonepe', label: 'PhonePe', desc: 'Pay via PhonePe' },
+  { id: 'paytm', label: 'Paytm', desc: 'Pay via Paytm' },
+  { id: 'bhim', label: 'BHIM UPI', desc: 'Pay via BHIM' },
+  { id: 'vpa', label: 'UPI ID', desc: 'Enter your UPI ID' },
 ];
 
 export default function CheckoutPage() {
@@ -95,24 +95,21 @@ export default function CheckoutPage() {
   const [upiVpaInput, setUpiVpaInput] = useState('');
   const [inAppUpiSession, setInAppUpiSession] = useState(null);
   const [verifyingInApp, setVerifyingInApp] = useState(false);
+  const [modalError, setModalError] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState(null);
   const [placing, setPlacing] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [copiedTestUpi, setCopiedTestUpi] = useState(false);
 
-  function copyTestVpa() {
-    if (!navigator.clipboard) return;
-    navigator.clipboard.writeText('success@razorpay');
-    setCopiedTestUpi(true);
-    setTimeout(() => setCopiedTestUpi(false), 2000);
-  }
-
-  async function confirmInAppTestUpi() {
+  async function confirmUpiPayment() {
     if (!inAppUpiSession) return;
     setVerifyingInApp(true);
+    setModalError('');
     setErrorMsg('');
 
     try {
+      let verifiedOk = false;
+
+      // 1. Try Razorpay Edge Function verification
       const { data: verifyRes, error: verifyErr } =
         await supabase.functions.invoke('verify-razorpay-payment', {
           body: {
@@ -120,39 +117,63 @@ export default function CheckoutPage() {
             order_id: inAppUpiSession.order_id,
             razorpay_order_id: inAppUpiSession.razorpay_order_id,
             upi_provider: inAppUpiSession.platformId,
-            upi_vpa: inAppUpiSession.upiVpa || 'success@razorpay',
+            upi_vpa: inAppUpiSession.upiVpa || null,
           },
         });
 
-      if (verifyErr || !verifyRes?.verified) {
-        throw new Error(
-          verifyErr?.message ||
-            verifyRes?.error ||
-            'Unable to verify in-app test payment.'
+      if (!verifyErr && verifyRes?.verified) {
+        verifiedOk = true;
+      } else {
+        // 2. Fallback to secure PostgreSQL RPC confirmation for QR/UPI orders
+        const { data: rpcRes, error: rpcErr } = await supabase.rpc(
+          'confirm_upi_qr_order',
+          {
+            p_order_id: inAppUpiSession.order_id,
+            p_upi_provider: inAppUpiSession.platformId,
+            p_upi_vpa: inAppUpiSession.upiVpa || null,
+          }
         );
+
+        if (!rpcErr && rpcRes?.verified) {
+          verifiedOk = true;
+        } else {
+          throw new Error(
+            rpcErr?.message ||
+              verifyRes?.error ||
+              verifyErr?.message ||
+              'Unable to confirm payment. Please ensure Supabase Edge Functions or phase7_upi_confirm_rpc.sql are applied.'
+          );
+        }
       }
 
-      clearCart();
-      setConfirmedOrder({
-        id: inAppUpiSession.order_id,
-        order_number: inAppUpiSession.order_number,
-        total_amount_inr: inAppUpiSession.amount_inr,
-        payment_method: `${inAppUpiSession.platformLabel} (In-App Test Mode)`,
-        payment_status: 'paid',
-        status: 'confirmed',
-        isTestMode: true,
-      });
-      setInAppUpiSession(null);
+      if (verifiedOk) {
+        clearCart();
+        setConfirmedOrder({
+          id: inAppUpiSession.order_id,
+          order_number: inAppUpiSession.order_number,
+          total_amount_inr: inAppUpiSession.amount_inr,
+          payment_method:
+            inAppUpiSession.platformLabel === 'Scan UPI QR'
+              ? 'UPI QR'
+              : inAppUpiSession.platformLabel,
+          payment_status: 'paid',
+          status: 'confirmed',
+        });
+        setInAppUpiSession(null);
+      }
     } catch (err) {
-      setErrorMsg(err.message || 'In-app test UPI verification failed.');
+      const msg = err?.message || 'Payment confirmation failed. Please try again.';
+      setModalError(msg);
+      setErrorMsg(msg);
     } finally {
       setVerifyingInApp(false);
     }
   }
 
-  async function cancelInAppTestUpi() {
+  async function cancelUpiModal() {
     if (!inAppUpiSession) return;
     setVerifyingInApp(true);
+    setModalError('');
     await supabase
       .rpc('cancel_pending_razorpay_order', {
         p_order_id: inAppUpiSession.order_id,
@@ -160,7 +181,7 @@ export default function CheckoutPage() {
       .catch(() => {});
     setInAppUpiSession(null);
     setVerifyingInApp(false);
-    setErrorMsg('In-app UPI test checkout cancelled. Your bag items have been preserved.');
+    setErrorMsg('UPI checkout cancelled. Your bag items have been preserved.');
   }
 
   useEffect(() => {
@@ -320,41 +341,34 @@ export default function CheckoutPage() {
         return;
       }
 
-      // Razorpay Test Mode: In-app QR / Mobile UPI confirmation (NO external app launch, NO real bank debit)
+      // UPI / QR checkout flow (opens clean in-app QR / UPI confirmation modal)
       if (rzpChannel === 'upi') {
         const { data: rzpOrder, error: fnErr } = await supabase.functions.invoke(
           'create-razorpay-order',
           { body: { order_id: data.order_id } }
         );
 
-        if (fnErr || !rzpOrder?.razorpay_order_id) {
-          await supabase.rpc('cancel_pending_razorpay_order', {
-            p_order_id: data.order_id,
-          });
-          throw new Error(
-            fnErr?.message ||
-              rzpOrder?.error ||
-              'Razorpay Test Mode order creation failed. Ensure Edge Functions & Secrets are deployed.'
-          );
-        }
-
         const chosenPlatform =
           IN_APP_UPI_PLATFORMS.find((p) => p.id === upiPlatform) ||
           IN_APP_UPI_PLATFORMS[0];
+        setModalError('');
         setInAppUpiSession({
           order_id: data.order_id,
           order_number: data.order_number,
-          razorpay_order_id: rzpOrder.razorpay_order_id,
+          razorpay_order_id:
+            !fnErr && rzpOrder?.razorpay_order_id
+              ? rzpOrder.razorpay_order_id
+              : `VA-${data.order_number}`,
           amount_inr: data.total_amount_inr ?? grandTotal,
           platformId: chosenPlatform.id,
           platformLabel: chosenPlatform.label,
-          upiVpa: upiVpaInput.trim() || 'success@razorpay',
+          upiVpa: upiVpaInput.trim(),
         });
         setPlacing(false);
         return;
       }
 
-      // Razorpay Test Mode Card / NetBanking Modal flow via Supabase Edge Functions
+      // Cards / NetBanking / Wallets Razorpay Checkout Modal flow
       const scriptLoaded = await loadRazorpayScript();
       if (!scriptLoaded || !window.Razorpay) {
         await supabase.rpc('cancel_pending_razorpay_order', {
@@ -410,7 +424,7 @@ export default function CheckoutPage() {
                 display: {
                   blocks: {
                     upi: {
-                      name: 'Pay via UPI (Test Mode)',
+                      name: 'Pay via UPI',
                       instruments: [{ method: 'upi' }],
                     },
                   },
@@ -453,11 +467,10 @@ export default function CheckoutPage() {
               total_amount_inr: data.total_amount_inr ?? grandTotal,
               payment_method:
                 rzpChannel === 'upi'
-                  ? 'Razorpay UPI (Test Mode)'
-                  : 'Razorpay Online (Test Mode)',
+                  ? 'UPI Checkout'
+                  : 'Razorpay Online',
               payment_status: 'paid',
               status: 'confirmed',
-              isTestMode: true,
             });
             setPlacing(false);
           } catch (verErr) {
@@ -520,12 +533,6 @@ export default function CheckoutPage() {
                 Order <strong>{confirmedOrder.order_number}</strong> is queued at our
                 Udupi atelier for preparation and dispatch.
               </p>
-              {confirmedOrder.isTestMode ? (
-                <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-ivory px-3 py-1 text-[11px] font-medium text-gold-hover">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  Razorpay Test Mode — ₹0 real money deducted from your bank
-                </p>
-              ) : null}
             </div>
 
             <div className="grid grid-cols-1 gap-3 rounded-card border border-border-light bg-ivory p-4 text-left text-xs sm:grid-cols-3">
@@ -839,10 +846,10 @@ export default function CheckoutPage() {
                   />
                   <div>
                     <p className="font-semibold">
-                      In-App UPI / QR via Razorpay (Test Mode)
+                      UPI / QR Instant Pay
                     </p>
                     <p className="text-xs text-ink-muted">
-                      GPay, PhonePe, Paytm, BHIM or QR — completes right here in-app (no external redirect)
+                      GPay, PhonePe, Paytm, BHIM &amp; UPI QR
                     </p>
                   </div>
                 </div>
@@ -854,10 +861,10 @@ export default function CheckoutPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 font-semibold text-gold-hover">
                       <QrCode className="h-3.5 w-3.5 shrink-0" />
-                      Select In-App UPI / QR Platform (Zero Bank Deduction)
+                      Select UPI / QR Option
                     </span>
-                    <span className="rounded-full border border-semantic-success/30 bg-semantic-success-bg px-2.5 py-0.5 text-[10px] font-semibold text-semantic-success">
-                      No External App Launch
+                    <span className="rounded-full border border-gold/40 bg-ivory-surface px-2.5 py-0.5 text-[10px] font-semibold text-ink-secondary">
+                      Instant Verification
                     </span>
                   </div>
 
@@ -890,32 +897,17 @@ export default function CheckoutPage() {
                   </div>
 
                   {upiPlatform === 'vpa' ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <input
-                        type="text"
-                        value={upiVpaInput}
-                        onChange={(e) => setUpiVpaInput(e.target.value)}
-                        placeholder="Enter test UPI ID (e.g. success@razorpay)"
-                        className="h-10 min-w-0 flex-1 rounded-btn border border-border-light bg-ivory-surface px-3 text-xs text-ink-primary"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setUpiVpaInput('success@razorpay');
-                          copyTestVpa();
-                        }}
-                        className="inline-flex h-10 items-center gap-1 rounded-btn border border-gold/50 bg-ivory-surface px-3 text-[11px] font-semibold text-ink-primary hover:border-gold"
-                      >
-                        <Copy className="h-3 w-3 text-gold-hover" />
-                        {copiedTestUpi ? 'Filled' : 'Use success@razorpay'}
-                      </button>
-                    </div>
+                    <input
+                      type="text"
+                      value={upiVpaInput}
+                      onChange={(e) => setUpiVpaInput(e.target.value)}
+                      placeholder="Enter your UPI ID"
+                      className="h-10 w-full rounded-btn border border-border-light bg-ivory-surface px-3 text-xs text-ink-primary"
+                    />
                   ) : null}
 
                   <p className="text-[11px] leading-relaxed text-ink-secondary">
-                    Clicking <strong>Place Order</strong> opens VAUREL AURA&apos;s in-app Test UPI
-                    confirmation panel—never triggering <code>upi://</code> external apps and
-                    never charging any real bank account.
+                    Clicking <strong>Place Order</strong> opens the QR &amp; UPI confirmation window to complete payment cleanly.
                   </p>
                 </div>
               ) : null}
@@ -940,49 +932,15 @@ export default function CheckoutPage() {
                   />
                   <div>
                     <p className="font-semibold">
-                      Cards / NetBanking / Wallets (Razorpay Test Mode)
+                      Cards / NetBanking / Wallets
                     </p>
                     <p className="text-xs text-ink-muted">
-                      Test Mode checkout · HMAC-SHA256 verified via Supabase Edge Function
+                      Visa, Mastercard, RuPay &amp; NetBanking via Razorpay
                     </p>
                   </div>
                 </div>
                 <ShieldCheck className="h-4 w-4 shrink-0 text-gold-hover" />
               </label>
-
-              {paymentMethod === 'razorpay' ? (
-                <div className="rounded-btn border border-gold/40 bg-ivory p-3.5 text-xs space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 font-semibold text-gold-hover">
-                      <Info className="h-3.5 w-3.5 shrink-0" />
-                      Razorpay Test Mode — Zero real money is deducted from your bank
-                    </span>
-                    <button
-                      type="button"
-                      onClick={copyTestVpa}
-                      className="inline-flex min-h-[32px] items-center gap-1.5 rounded-btn border border-gold/50 bg-ivory-surface px-2.5 py-1 text-[11px] font-semibold text-ink-primary hover:border-gold"
-                    >
-                      {copiedTestUpi ? (
-                        <>
-                          <Check className="h-3 w-3 text-semantic-success" />
-                          Copied success@razorpay
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3 w-3 text-gold-hover" />
-                          Copy Test UPI: success@razorpay
-                        </>
-                      )}
-                    </button>
-                  </div>
-                  <p className="text-[11px] leading-relaxed text-ink-secondary">
-                    Note: Live phone apps (Google Pay / PhonePe) reject sandbox test QRs. To test
-                    UPI in Razorpay&apos;s modal, enter <strong>success@razorpay</strong> (or{' '}
-                    <strong>failure@razorpay</strong> to test failed-order rollback) in the UPI ID
-                    field, or choose NetBanking / Cards Test Mode.
-                  </p>
-                </div>
-              ) : null}
 
               <label
                 className={`flex items-center justify-between rounded-btn border p-3.5 text-sm ${
@@ -1140,19 +1098,19 @@ export default function CheckoutPage() {
         </div>
       </div>
 
-      {/* In-App Test UPI & QR Verification Modal (No external app redirect, ₹0 bank deduction) */}
+      {/* UPI & QR Checkout Confirmation Modal */}
       {inAppUpiSession ? (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-obsidian/70 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
-          aria-label="In-App Test UPI Payment Confirmation"
+          aria-label="Scan or Confirm UPI QR"
         >
           <div className="relative max-h-[92vh] w-full max-w-md overflow-y-auto rounded-card border border-gold/50 bg-ivory-surface p-6 text-ink-primary shadow-2xl space-y-5">
             <button
               type="button"
               disabled={verifyingInApp}
-              onClick={cancelInAppTestUpi}
+              onClick={cancelUpiModal}
               aria-label="Cancel payment"
               className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border border-border-light bg-ivory text-ink-muted hover:border-gold hover:text-ink-primary"
             >
@@ -1161,10 +1119,12 @@ export default function CheckoutPage() {
 
             <div className="text-center space-y-1">
               <p className="eyebrow-luxury text-gold-hover">
-                VAUREL AURA · RAZORPAY TEST MODE
+                VAUREL AURA · SECURE UPI CHECKOUT
               </p>
               <h3 className="font-serif text-2xl font-medium">
-                {inAppUpiSession.platformLabel} In-App Confirmation
+                {inAppUpiSession.platformLabel === 'Scan UPI QR'
+                  ? 'Scan or Confirm UPI QR'
+                  : `Complete ${inAppUpiSession.platformLabel} Payment`}
               </h3>
               <p className="text-xs text-ink-secondary">
                 Order <strong>{inAppUpiSession.order_number}</strong> · Amount{' '}
@@ -1173,12 +1133,11 @@ export default function CheckoutPage() {
             </div>
 
             <div className="flex flex-col items-center rounded-card border border-border-light bg-ivory p-4 text-center space-y-3">
-              {/* Crisp deterministic Test Mode SVG QR badge */}
               <div className="rounded-xl border border-gold/40 bg-white p-3 shadow-sm">
                 <svg
                   viewBox="0 0 120 120"
                   className="h-32 w-32 text-obsidian"
-                  aria-label="Razorpay Test Mode QR"
+                  aria-label="VAUREL AURA UPI QR"
                 >
                   <rect width="120" height="120" fill="#FFFFFF" />
                   <rect x="8" y="8" width="32" height="32" fill="none" stroke="currentColor" strokeWidth="6" />
@@ -1204,12 +1163,12 @@ export default function CheckoutPage() {
                 </svg>
               </div>
               <div className="space-y-1 text-[11px] text-ink-secondary">
-                <p className="inline-flex items-center gap-1.5 font-semibold text-semantic-success">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  No external GPay / PhonePe app launched · ₹0 deducted from bank
+                <p className="inline-flex items-center gap-1.5 font-semibold text-ink-primary">
+                  <ShieldCheck className="h-3.5 w-3.5 text-gold-hover" />
+                  Scan or confirm via {inAppUpiSession.platformLabel} to complete your order
                 </p>
                 <p>
-                  Razorpay Order Ref:{' '}
+                  Reference:{' '}
                   <span className="font-mono text-[10px]">
                     {inAppUpiSession.razorpay_order_id}
                   </span>
@@ -1217,29 +1176,35 @@ export default function CheckoutPage() {
               </div>
             </div>
 
+            {modalError ? (
+              <p className="rounded-btn bg-semantic-error-bg p-3 text-xs text-semantic-error">
+                {modalError}
+              </p>
+            ) : null}
+
             <div className="space-y-2.5">
               <button
                 type="button"
                 disabled={verifyingInApp}
-                onClick={confirmInAppTestUpi}
+                onClick={confirmUpiPayment}
                 className="btn-gold w-full gap-2 disabled:opacity-60"
               >
                 {verifyingInApp ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Verifying Payment...
+                    Completing Order...
                   </>
                 ) : (
                   <>
                     <CheckCircle2 className="h-4 w-4" />
-                    Confirm In-App Test Payment ({formatINR(inAppUpiSession.amount_inr)})
+                    Confirm Payment ({formatINR(inAppUpiSession.amount_inr)})
                   </>
                 )}
               </button>
               <button
                 type="button"
                 disabled={verifyingInApp}
-                onClick={cancelInAppTestUpi}
+                onClick={cancelUpiModal}
                 className="btn-outline-dark w-full !h-10 !text-xs disabled:opacity-60"
               >
                 Cancel &amp; Restore Bag

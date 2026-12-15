@@ -67,32 +67,64 @@ def stamp_label(img: Image.Image, box, title: str, fmt: str, vol: str, dark: boo
 
 
 def stamp_round_lid_label(img: Image.Image, cx: int, cy: int, rad: int, title: str, fmt: str, vol: str, dark: bool = False) -> Image.Image:
-    out = img.copy()
-    draw = ImageDraw.Draw(out)
-    bg = (24, 24, 26) if dark else (245, 240, 232)
-    border = (201, 168, 106)
-    brand_col = (214, 182, 118) if dark else (30, 28, 26)
-    title_col = (248, 245, 240) if dark else (15, 15, 15)
-    sub_col = (200, 194, 184) if dark else (70, 66, 62)
+    """Renders an anti-aliased 2x-supersampled elliptical label fitted cleanly inside the metallic balm lid recess."""
+    out = img.copy().convert("RGBA")
+    rx = rad
+    ry = int(rad * 0.94)  # Match natural perspective foreshortening of the tilted tin lid
+    s = 2
+    sw, sh = rx * 2 * s, ry * 2 * s
+    disk = Image.new("RGBA", (sw, sh), (0, 0, 0, 0))
+    d = ImageDraw.Draw(disk)
 
-    draw.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], fill=bg, outline=border, width=3)
-    in_r = rad - 10
-    draw.ellipse([cx - in_r, cy - in_r, cx + in_r, cy + in_r], outline=border, width=1)
+    bg = (22, 22, 24, 255) if dark else (246, 242, 234, 255)
+    border = (201, 168, 106, 255)
+    rim_shadow = (38, 32, 24, 90)
+    brand_col = (214, 182, 118, 255) if dark else (28, 26, 24, 255)
+    title_col = (248, 245, 240, 255) if dark else (15, 15, 15, 255)
+    sub_col = (200, 194, 184, 255) if dark else (70, 66, 62, 255)
+
+    # Outer recessed shadow edge + smooth cardstock face
+    d.ellipse([2, 2, sw - 3, sh - 3], fill=bg, outline=rim_shadow, width=4)
+    in_pad = 12 * s
+    d.ellipse([in_pad, in_pad, sw - 1 - in_pad, sh - 1 - in_pad], outline=border, width=2)
+
+    # Subtle directional lighting gradient across paper disk (upper-left highlight -> lower-right warmth)
+    import math
+    dpx = disk.load()
+    for y in range(sh):
+        for x in range(sw):
+            r0, g0, b0, a0 = dpx[x, y]
+            if a0 == 0:
+                continue
+            shade = 1.03 - 0.08 * ((x / max(1, sw)) * 0.6 + (y / max(1, sh)) * 0.4)
+            dpx[x, y] = (
+                min(255, max(0, int(r0 * shade))),
+                min(255, max(0, int(g0 * shade))),
+                min(255, max(0, int(b0 * shade))),
+                a0,
+            )
+
+    d = ImageDraw.Draw(disk)
     try:
-        fb = ImageFont.truetype("times.ttf", 22)
-        ft = ImageFont.truetype("times.ttf", 26)
-        ff = ImageFont.truetype("arial.ttf", 14)
-        fv = ImageFont.truetype("arial.ttf", 13)
-        ftg = ImageFont.truetype("arial.ttf", 10)
+        fb = ImageFont.truetype("times.ttf", 19 * s)
+        ft = ImageFont.truetype("times.ttf", 23 * s)
+        ff = ImageFont.truetype("arial.ttf", 12 * s)
+        fv = ImageFont.truetype("arial.ttf", 11 * s)
+        ftg = ImageFont.truetype("arial.ttf", 8 * s)
     except Exception:
         fb = ft = ff = fv = ftg = ImageFont.load_default()
 
-    draw.text((cx, cy - int(rad * 0.46)), "VAUREL AURA", fill=brand_col, anchor="mm", font=fb)
-    draw.text((cx, cy - int(rad * 0.12)), title, fill=title_col, anchor="mm", font=ft)
-    draw.text((cx, cy + int(rad * 0.22)), fmt, fill=sub_col, anchor="mm", font=ff)
-    draw.text((cx, cy + int(rad * 0.44)), vol, fill=sub_col, anchor="mm", font=fv)
-    draw.text((cx, cy + int(rad * 0.66)), "WEAR YOUR AURA", fill=border, anchor="mm", font=ftg)
-    return out
+    mcx, mcy = sw // 2, sh // 2
+    d.text((mcx, mcy - int(ry * s * 0.45)), "VAUREL AURA", fill=brand_col, anchor="mm", font=fb)
+    d.line([(mcx - 56 * s, mcy - int(ry * s * 0.30)), (mcx + 56 * s, mcy - int(ry * s * 0.30))], fill=border, width=2)
+    d.text((mcx, mcy - int(ry * s * 0.10)), title, fill=title_col, anchor="mm", font=ft)
+    d.text((mcx, mcy + int(ry * s * 0.22)), fmt, fill=sub_col, anchor="mm", font=ff)
+    d.text((mcx, mcy + int(ry * s * 0.43)), vol, fill=sub_col, anchor="mm", font=fv)
+    d.text((mcx, mcy + int(ry * s * 0.65)), "WEAR YOUR AURA", fill=border, anchor="mm", font=ftg)
+
+    disk_aa = disk.resize((rx * 2, ry * 2), Image.Resampling.LANCZOS)
+    out.paste(disk_aa, (cx - rx, cy - ry), disk_aa)
+    return out.convert("RGB")
 
 
 def main():
@@ -125,10 +157,10 @@ def main():
         for fname, (rm, gm, bm), mir, title, vol in balm_specs:
             im = ImageOps.mirror(base_balm) if mir else base_balm.copy()
             graded = apply_grade(im, rm, gm, bm, sat=1.10, bright=1.03)
-            lx = int(bw * (0.29 if mir else 0.71))
-            ly = int(bh * 0.50)
+            lx = int(bw * (0.292 if mir else 0.708))
+            ly = int(bh * 0.498)
             is_dark_lid = title in ("Royal Oud", "Saffron Silk")
-            graded = stamp_round_lid_label(graded, lx, ly, 168, title, "Solid Perfume Balm", vol, dark=is_dark_lid)
+            graded = stamp_round_lid_label(graded, lx, ly, 156, title, "Solid Perfume Balm", vol, dark=is_dark_lid)
             graded.save(SRC_DIR / fname, format="JPEG", quality=92)
 
     # 3. Generate 6 Roll-On Perfume studio shoots on bright Soft Warm Ivory studio plinths
