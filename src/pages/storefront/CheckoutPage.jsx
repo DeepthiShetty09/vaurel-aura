@@ -295,6 +295,28 @@ export default function CheckoutPage() {
           email: user.email || '',
           contact: activeAddress?.phone || profile?.phone || '',
         },
+        config: {
+          display: {
+            blocks: {
+              upi_collect: {
+                name: 'Pay via UPI ID',
+                instruments: [{ method: 'upi', flows: ['collect'] }],
+              },
+              cards_nb_wallet: {
+                name: 'Cards, NetBanking & Wallets',
+                instruments: [
+                  { method: 'card' },
+                  { method: 'netbanking' },
+                  { method: 'wallet' },
+                ],
+              },
+            },
+            sequence: ['block.upi_collect', 'block.cards_nb_wallet'],
+            preferences: {
+              show_default_blocks: false,
+            },
+          },
+        },
         notes: {
           order_id: data.order_id,
           order_number: data.order_number,
