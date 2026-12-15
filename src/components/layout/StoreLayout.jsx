@@ -646,8 +646,7 @@ export default function StoreLayout() {
             <div className="flex flex-col justify-between gap-4 border-t border-border-dark pt-6 text-xs text-ink-on-dark-muted sm:flex-row sm:items-center">
               <p>
                 © {new Date().getFullYear()} {BRAND.name} · {BRAND.city},{' '}
-                {BRAND.state} · HSN {settings.default_hsn_code} · GSTIN{' '}
-                {settings.gstin}
+                {BRAND.state} · HSN {settings.default_hsn_code}
               </p>
               <p className="text-[11px] uppercase tracking-[0.12em] text-gold-soft">
                 Commercial D2C Release · INR (₹) · 18% GST Included

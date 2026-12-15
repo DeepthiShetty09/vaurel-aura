@@ -11,7 +11,6 @@ export const BRAND = {
   city: 'Udupi',
   state: 'Karnataka',
   country: 'India',
-  gstin: '29ABCVA1234F1Z5',
   hsnCode: '3303',
   gstRatePercent: 18,
   appUrl: getAppOrigin(),

@@ -17,7 +17,6 @@ const EMPTY_SUPPLIER = {
   contact_person: '',
   email: '',
   phone: '',
-  gstin: '',
   address: '',
   city: '',
   state: 'Karnataka',
@@ -63,7 +62,6 @@ export default function AdminSuppliersPage() {
       contact_person: sup.contact_person || '',
       email: sup.email || '',
       phone: sup.phone || '',
-      gstin: sup.gstin || '',
       address: sup.address || '',
       city: sup.city || '',
       state: sup.state || 'Karnataka',
@@ -80,7 +78,6 @@ export default function AdminSuppliersPage() {
       contact_person: form.contact_person.trim() || null,
       email: form.email.trim() || null,
       phone: form.phone.trim() || null,
-      gstin: form.gstin.trim().toUpperCase() || null,
       address: form.address.trim() || null,
       city: form.city.trim() || null,
       state: form.state || null,
@@ -150,7 +147,7 @@ export default function AdminSuppliersPage() {
             <tr>
               <th className="px-5 py-3.5">Vendor Name</th>
               <th className="px-4 py-3.5">Contact</th>
-              <th className="px-4 py-3.5">GSTIN &amp; Location</th>
+              <th className="px-4 py-3.5">Location</th>
               <th className="px-4 py-3.5">Status</th>
               <th className="px-5 py-3.5 text-right">Actions</th>
             </tr>
@@ -177,8 +174,7 @@ export default function AdminSuppliersPage() {
                     <p>{sup.phone || sup.email || '—'}</p>
                   </td>
                   <td className="px-4 py-3.5 text-xs">
-                    <p className="font-mono">{sup.gstin || 'No GSTIN'}</p>
-                    <p className="text-ink-muted">
+                    <p className="text-ink-secondary">
                       {[sup.city, sup.state].filter(Boolean).join(', ') || '—'}
                     </p>
                   </td>
@@ -265,17 +261,6 @@ export default function AdminSuppliersPage() {
                 value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
                 className="h-10 w-full rounded-btn border border-border-light bg-ivory px-3 text-sm"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold uppercase text-ink-secondary">
-                Vendor GSTIN
-              </label>
-              <input
-                type="text"
-                value={form.gstin}
-                onChange={(e) => setForm({ ...form, gstin: e.target.value })}
-                className="h-10 w-full rounded-btn border border-border-light bg-ivory px-3 font-mono text-sm uppercase"
               />
             </div>
             <div>

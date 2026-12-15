@@ -28,7 +28,7 @@ const HOUSE_PILLARS = [
   {
     title: 'Transparent GST & HSN 3303',
     detail: 'Every INR bottle price already includes 18% GST with downloadable CGST/SGST or IGST tax invoices at checkout.',
-    meta: 'Demo GSTIN · 29ABCVA1234F1Z5',
+    meta: 'HSN 3303 · Pan-India Tax Invoices',
   },
   {
     title: 'Complimentary 2ml Sample Wardrobe',

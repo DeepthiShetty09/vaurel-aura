@@ -9,7 +9,6 @@ const DEFAULT_SETTINGS = {
   support_phone: '+91 98450 00000',
   city: BRAND.city,
   state: BRAND.state,
-  gstin: BRAND.gstin,
   default_hsn_code: BRAND.hsnCode,
   gst_rate: BRAND.gstRatePercent,
   gst_inclusive: true,

@@ -63,7 +63,6 @@ export default function TaxInvoiceModal({ order, onClose }) {
                   {settings.city}, {settings.state}, India
                 </p>
                 <p className="text-ink-secondary">
-                  GSTIN: <strong className="font-mono">{settings.gstin}</strong> ·
                   HSN: <strong className="font-mono">{settings.default_hsn_code}</strong>
                 </p>
               </div>
@@ -222,7 +221,7 @@ export default function TaxInvoiceModal({ order, onClose }) {
           </div>
 
           <p className="border-t border-border-light pt-3 text-center text-[11px] text-ink-muted">
-            All prices include 18% GST. Computer-generated invoice for VAUREL AURA (Demo GSTIN {settings.gstin}).
+            All prices include 18% GST. Computer-generated invoice for VAUREL AURA.
           </p>
         </div>
       </div>

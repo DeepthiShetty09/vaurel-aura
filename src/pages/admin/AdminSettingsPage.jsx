@@ -59,7 +59,6 @@ export default function AdminSettingsPage() {
       support_phone: form.support_phone,
       city: form.city,
       state: form.state,
-      gstin: form.gstin,
       default_hsn_code: form.default_hsn_code,
       gst_rate: Number(form.gst_rate),
       gst_inclusive: Boolean(form.gst_inclusive),
@@ -286,18 +285,7 @@ export default function AdminSettingsPage() {
 
           {activeTab === 'gst' ? (
             <div className="space-y-6">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold uppercase text-ink-secondary">
-                    GSTIN
-                  </label>
-                  <input
-                    type="text"
-                    value={form.gstin}
-                    onChange={(e) => setForm({ ...form, gstin: e.target.value })}
-                    className="h-10 w-full rounded-btn border border-border-light bg-ivory px-3 font-mono text-sm"
-                  />
-                </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
                   <label className="mb-1 block text-xs font-semibold uppercase text-ink-secondary">
                     Default HSN Code
